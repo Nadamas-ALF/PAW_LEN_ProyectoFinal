@@ -647,6 +647,39 @@
     }
 
     // ----------------------------------------------------------------
+    // 9. Pestanas del tablero (BT-13)
+    // ----------------------------------------------------------------
+
+    // La pestana abierta viaja en la direccion (?pestana=) para que recargar o
+    // cambiar de anio no devuelva a la primera. Bootstrap cambia la pestana;
+    // esto solo anota cual quedo, sin agregar entradas al historial
+    function pestanasEnLaDireccion() {
+        var lista = document.querySelector('[data-len-pestanas]');
+
+        if (!lista || !window.history || !window.history.replaceState) {
+            return;
+        }
+
+        var campo = document.querySelector('[data-len-pestana-campo]');
+
+        lista.addEventListener('shown.bs.tab', function (evento) {
+            var pestana = evento.target.getAttribute('data-len-pestana');
+
+            if (!pestana) {
+                return;
+            }
+
+            if (campo) {
+                campo.value = pestana;
+            }
+
+            var direccion = new URL(window.location.href);
+            direccion.searchParams.set('pestana', pestana);
+            window.history.replaceState(null, '', direccion.toString());
+        });
+    }
+
+    // ----------------------------------------------------------------
 
     document.addEventListener('DOMContentLoaded', function () {
         contrasenasVisibles();
@@ -658,5 +691,6 @@
         accionesSinServidor();
         confirmarAcciones();
         galeriaDeProducto();
+        pestanasEnLaDireccion();
     });
 })();

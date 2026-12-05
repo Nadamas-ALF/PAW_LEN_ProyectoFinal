@@ -16,18 +16,20 @@ public class EmisorToken : IEmisorToken
         _opciones = opciones.Value;
     }
 
-    public (string Token, DateTime Expira) Emitir(TB_USUARIO usuario)
+    public (string Token, DateTime Expira) Emitir(TB_USUARIO usuario, bool conTemporal)
     {
         var expira = DateTime.UtcNow.AddMinutes(_opciones.Minutos);
 
         // nombres de claim del contrato, tal cual: el JwtBearer los lee con MapInboundClaims apagado
         var claims = new[]
         {
+            // jti identifica el token para poder revocarlo al cerrar sesion (ERR-04)
+            new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
             new Claim("IdUsuario", usuario.IdUsuario.ToString()),
             new Claim("Correo", usuario.Correo),
             new Claim("IdRol", usuario.IdRol.ToString()),
             new Claim("NombreRol", usuario.IdRolNavigation.Nombre),
-            new Claim("TieneContrasenaTemporal", usuario.TieneContrasenaTemporal ? "true" : "false")
+            new Claim("TieneContrasenaTemporal", conTemporal ? "true" : "false")
         };
 
         var credenciales = new SigningCredentials(

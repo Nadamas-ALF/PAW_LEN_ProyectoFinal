@@ -160,6 +160,9 @@ BEGIN
         ContrasenaHash NVARCHAR(255) NOT NULL,
         TieneContrasenaTemporal   BIT           NOT NULL CONSTRAINT DF_Usuario_TieneContrasenaTemporal DEFAULT 0,
         VigenciaContrasenaTemporal DATETIME2(0) NULL,
+        /* La temporal va aparte de la definitiva: pedir la recuperacion
+           de una cuenta ajena no le quita la contrasena a su dueno. */
+        ContrasenaTemporalHash NVARCHAR(255) NULL,
         Activo         BIT           NOT NULL CONSTRAINT DF_Usuario_Activo DEFAULT 1,
         FechaRegistro  DATETIME2(0)  NOT NULL CONSTRAINT DF_Usuario_FechaRegistro DEFAULT SYSDATETIME(),
 
@@ -179,6 +182,12 @@ BEGIN
             (TieneContrasenaTemporal = 1 AND VigenciaContrasenaTemporal IS NOT NULL)
             OR
             (TieneContrasenaTemporal = 0 AND VigenciaContrasenaTemporal IS NULL)
+        ),
+        CONSTRAINT CK_Usuario_ContrasenaTemporal CHECK
+        (
+            (TieneContrasenaTemporal = 1 AND ContrasenaTemporalHash IS NOT NULL)
+            OR
+            (TieneContrasenaTemporal = 0 AND ContrasenaTemporalHash IS NULL)
         )
     );
 END;
@@ -191,6 +200,34 @@ BEGIN
     CREATE UNIQUE INDEX UX_Usuario_Cedula
         ON dbo.TB_USUARIO (Cedula)
         WHERE Cedula IS NOT NULL;
+END;
+
+/* Tokens cerrados antes de vencer. El JWT se valida solo con su firma,
+   asi que sin esta lista una copia del token seguiria sirviendo despues
+   de cerrar sesion. La fila se borra cuando el token vence: ya no
+   protege nada y no tiene valor historico (RG-97). */
+IF OBJECT_ID('dbo.TB_SESION_REVOCADA', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.TB_SESION_REVOCADA
+    (
+        IdSesionRevocada INT              IDENTITY(1,1) NOT NULL,
+        Jti              UNIQUEIDENTIFIER NOT NULL,
+        IdUsuario        INT              NOT NULL,
+        FechaVencimiento DATETIME2(0)     NOT NULL,
+        FechaRevocacion  DATETIME2(0)     NOT NULL CONSTRAINT DF_SesionRevocada_FechaRevocacion DEFAULT SYSDATETIME(),
+
+        CONSTRAINT PK_SesionRevocada PRIMARY KEY (IdSesionRevocada),
+        CONSTRAINT UQ_SesionRevocada_Jti UNIQUE (Jti),
+
+        CONSTRAINT FK_SesionRevocada_Usuario
+            FOREIGN KEY (IdUsuario) REFERENCES dbo.TB_USUARIO (IdUsuario)
+    );
+END;
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_SesionRevocada_FechaVencimiento' AND object_id = OBJECT_ID('dbo.TB_SESION_REVOCADA'))
+BEGIN
+    CREATE INDEX IX_SesionRevocada_FechaVencimiento
+        ON dbo.TB_SESION_REVOCADA (FechaVencimiento);
 END;
 
 /* ============================================================
@@ -760,6 +797,39 @@ BEGIN CATCH
     IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
     THROW;
 END CATCH;
+GO
+
+/* ------------------------------------------------------------
+   Columnas agregadas despues de creada la base.
+
+   El CREATE TABLE de arriba ya las trae para una instalacion limpia.
+   Esto es para una base que ya existia: las agrega sin recrearla ni
+   perder datos. Cada paso en su lote, porque un lote no compila si
+   nombra una columna que todavia no existe.
+   ------------------------------------------------------------ */
+IF COL_LENGTH('dbo.TB_USUARIO', 'ContrasenaTemporalHash') IS NULL
+BEGIN
+    ALTER TABLE dbo.TB_USUARIO ADD ContrasenaTemporalHash NVARCHAR(255) NULL;
+END;
+GO
+
+/* Antes la temporal reemplazaba a la contrasena: en esas filas el hash
+   vigente es el de la temporal. */
+UPDATE dbo.TB_USUARIO
+SET ContrasenaTemporalHash = ContrasenaHash
+WHERE TieneContrasenaTemporal = 1
+  AND ContrasenaTemporalHash IS NULL;
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = 'CK_Usuario_ContrasenaTemporal')
+BEGIN
+    ALTER TABLE dbo.TB_USUARIO ADD CONSTRAINT CK_Usuario_ContrasenaTemporal CHECK
+    (
+        (TieneContrasenaTemporal = 1 AND ContrasenaTemporalHash IS NOT NULL)
+        OR
+        (TieneContrasenaTemporal = 0 AND ContrasenaTemporalHash IS NULL)
+    );
+END;
 GO
 
 PRINT N'01_esquema.sql: listo.';

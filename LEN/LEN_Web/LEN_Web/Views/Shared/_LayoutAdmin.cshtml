@@ -48,28 +48,26 @@ Pendiente: el boton de cambiar tema no hace nada y por eso queda deshabilitado
                     <a href="/Admin/Tablero" aria-current="@Actual("Tablero")">
                         <i class="bi bi-speedometer2" aria-hidden="true"></i><span>Principal</span>
                     </a>
-
-                    <a href="/Admin/Usuarios" aria-current="@Actual("Usuarios", "UsuarioDetalle")">
-                        <i class="bi bi-people" aria-hidden="true"></i><span>Usuarios</span>
-                    </a>
-
-                    <a href="/Admin/Productos" aria-current="@Actual("Productos", "ProductoCrear", "ProductoEditar", "ProductoImagenes")">
-                        <i class="bi bi-box-seam" aria-hidden="true"></i><span>Productos</span>
-                    </a>
-                    <a href="/Admin/Categorias" aria-current="@Actual("Categorias")">
-                        <i class="bi bi-tags" aria-hidden="true"></i><span>Categor&iacute;as</span>
+                    <a href="/Admin/Reportes" aria-current="@Actual("Reportes")">
+                        <i class="bi bi-graph-up" aria-hidden="true"></i><span>Reportes</span>
                     </a>
                     <a href="/Admin/Pedidos" aria-current="@Actual("Pedidos", "PedidoDetalle")">
                         <i class="bi bi-bag-check" aria-hidden="true"></i><span>Pedidos</span>
-                    </a>
-                    <a href="/Admin/Reportes" aria-current="@Actual("Reportes")">
-                        <i class="bi bi-graph-up" aria-hidden="true"></i><span>Reportes</span>
                     </a>
                     <a href="/Admin/Pagos" aria-current="@Actual("Pagos")">
                         <i class="bi bi-credit-card" aria-hidden="true"></i><span>Pagos</span>
                     </a>
                     <a href="/Admin/Facturas" aria-current="@Actual("Facturas", "FacturaDetalle")">
                         <i class="bi bi-receipt" aria-hidden="true"></i><span>Facturas</span>
+                    </a>
+                    <a href="/Admin/Productos" aria-current="@Actual("Productos", "ProductoCrear", "ProductoEditar", "ProductoImagenes")">
+                        <i class="bi bi-box-seam" aria-hidden="true"></i><span>Productos</span>
+                    </a>
+                    <a href="/Admin/Categorias" aria-current="@Actual("Categorias")">
+                        <i class="bi bi-tags" aria-hidden="true"></i><span>Categor&iacute;as</span>
+                    </a>
+                    <a href="/Admin/Usuarios" aria-current="@Actual("Usuarios", "UsuarioDetalle")">
+                        <i class="bi bi-people" aria-hidden="true"></i><span>Usuarios</span>
                     </a>
                 </nav>
 
@@ -146,7 +144,7 @@ Pendiente: el boton de cambiar tema no hace nada y por eso queda deshabilitado
 
     <partial name="_ConfirmarAccion" />
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/len.js"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>

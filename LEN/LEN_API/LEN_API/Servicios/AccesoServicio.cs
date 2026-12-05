@@ -16,6 +16,7 @@ public class AccesoServicio : IAccesoServicio
     private readonly IRegistroErrores _registroErrores;
     private readonly OpcionesCorreo _opcionesCorreo;
     private readonly OpcionesContrasenaTemporal _opcionesTemporal;
+    private readonly ColaRecuperacion _colaRecuperacion;
 
     // Hash de relleno: cuando el correo no existe se verifica contra este para que
     // responder tarde lo mismo y el tiempo no delate si la cuenta existe
@@ -28,7 +29,8 @@ public class AccesoServicio : IAccesoServicio
         IServicioCorreo correo,
         IRegistroErrores registroErrores,
         IOptions<OpcionesCorreo> opcionesCorreo,
-        IOptions<OpcionesContrasenaTemporal> opcionesTemporal)
+        IOptions<OpcionesContrasenaTemporal> opcionesTemporal,
+        ColaRecuperacion colaRecuperacion)
     {
         _repositorio = repositorio;
         _hasher = hasher;
@@ -37,6 +39,7 @@ public class AccesoServicio : IAccesoServicio
         _registroErrores = registroErrores;
         _opcionesCorreo = opcionesCorreo.Value;
         _opcionesTemporal = opcionesTemporal.Value;
+        _colaRecuperacion = colaRecuperacion;
         _hashRelleno = hasher.HashPassword(string.Empty, Guid.NewGuid().ToString());
     }
 
@@ -49,23 +52,42 @@ public class AccesoServicio : IAccesoServicio
     public async Task<SesionDto?> IniciarSesion(IniciarSesionDto datos)
     {
         var usuario = await _repositorio.ObtenerPorCorreo(datos.Correo.Trim().ToLowerInvariant());
+        var activo = usuario is { Activo: true };
 
-        var hashAComparar = usuario is { Activo: true } ? usuario.ContrasenaHash : _hashRelleno;
-        var resultado = _hasher.VerifyHashedPassword(string.Empty, hashAComparar, datos.Contrasena);
+        // Se verifican siempre las dos, contra el relleno si no hay hash, para que el tiempo
+        // no delate si la cuenta existe ni si tiene una temporal pendiente
+        var hashTemporal = activo && usuario!.TieneContrasenaTemporal ? usuario.ContrasenaTemporalHash : null;
+        var coincideTemporal = Coincide(hashTemporal ?? _hashRelleno, datos.Contrasena) && hashTemporal is not null;
+        var coincideActual = Coincide(activo ? usuario!.ContrasenaHash : _hashRelleno, datos.Contrasena);
 
-        if (usuario is not { Activo: true } || resultado == PasswordVerificationResult.Failed)
+        if (!activo)
             return null;
 
-        // HU-ACC-005. Vencida significa vencida: no entra, y hay que pedir otra
-        if (TemporalVencida(usuario))
-            return null;
+        // La temporal va primero: cuando la asigno el administrador tambien es la de siempre,
+        // y entrar con ella tiene que obligar al cambio
+        if (coincideTemporal)
+        {
+            // HU-ACC-005. Vencida significa vencida: no entra, y hay que pedir otra
+            return TemporalVencida(usuario!) ? null : ArmarSesion(usuario!, conTemporal: true);
+        }
 
-        return ArmarSesion(usuario);
+        return coincideActual ? ArmarSesion(usuario!, conTemporal: false) : null;
     }
 
     public async Task Recuperar(string correo)
     {
-        var usuario = await _repositorio.ObtenerPorCorreo(correo.Trim().ToLowerInvariant());
+        if (!_colaRecuperacion.Encolar(correo.Trim().ToLowerInvariant()))
+        {
+            // cola llena: el pedido se pierde, y se deja rastro para saber que paso
+            await _registroErrores.Registrar(
+                new InvalidOperationException("La cola de recuperacion esta llena y se descarto un pedido."),
+                "api/acceso/recuperacion", null);
+        }
+    }
+
+    public async Task ProcesarRecuperacion(string correo)
+    {
+        var usuario = await _repositorio.ObtenerPorCorreo(correo);
         if (usuario is not { Activo: true }) return;
 
         var temporal = GeneradorContrasena.Temporal();
@@ -73,13 +95,14 @@ public class AccesoServicio : IAccesoServicio
 
         try
         {
-            // El envio va primero. Si falla, la contrasena vieja sigue sirviendo: nadie esta
-            // presente para rescatar a quien quedara fuera de su cuenta (DEC-L-03)
+            // El envio va primero (DEC-L-03): si falla, no queda una temporal que nadie recibio.
+            // La de siempre no se toca, porque esto lo puede pedir cualquiera (ERR-03)
             await _correo.Enviar(usuario.Correo, "Su contraseña temporal de LEN Accessories",
                 ArmarCuerpo(usuario.Nombre, temporal, vigencia));
 
             await _repositorio.AsignarContrasenaTemporal(
-                usuario.IdUsuario, usuario.IdUsuario, _hasher.HashPassword(string.Empty, temporal), vigencia);
+                usuario.IdUsuario, usuario.IdUsuario, _hasher.HashPassword(string.Empty, temporal), vigencia,
+                conservarActual: true);
         }
         catch (Exception error)
         {
@@ -88,43 +111,50 @@ public class AccesoServicio : IAccesoServicio
         }
     }
 
-    public async Task<SesionDto> CambiarContrasena(int idUsuario, CambiarContrasenaDto datos)
+    public async Task<SesionDto> CambiarContrasena(int idUsuario, bool sesionConTemporal, CambiarContrasenaDto datos)
     {
         var usuario = await _repositorio.ObtenerPorId(idUsuario);
 
         if (usuario is not { Activo: true })
             throw new ExcepcionNegocio("El usuario indicado no existe o está inactivo.");
 
-        if (usuario.TieneContrasenaTemporal)
+        if (sesionConTemporal)
         {
+            // la temporal con que entro ya se cambio en otra sesion
+            if (!usuario.TieneContrasenaTemporal)
+                throw new ExcepcionNegocio("La contraseña temporal ya no está vigente. Inicie sesión de nuevo.");
+
             if (TemporalVencida(usuario))
                 throw new ExcepcionNegocio("La contraseña temporal venció. Solicite una nueva.");
         }
-        else if (string.IsNullOrEmpty(datos.ContrasenaActual)
-                 || _hasher.VerifyHashedPassword(string.Empty, usuario.ContrasenaHash, datos.ContrasenaActual) == PasswordVerificationResult.Failed)
+        else if (string.IsNullOrEmpty(datos.ContrasenaActual) || !Coincide(usuario.ContrasenaHash, datos.ContrasenaActual))
         {
             throw new ExcepcionNegocio("La contraseña actual no es correcta.");
         }
 
         // si la nueva fuera igual a la temporal, el cambio obligatorio no cambiaria nada
-        if (_hasher.VerifyHashedPassword(string.Empty, usuario.ContrasenaHash, datos.Contrasena) != PasswordVerificationResult.Failed)
+        var hashVigente = sesionConTemporal ? usuario.ContrasenaTemporalHash! : usuario.ContrasenaHash;
+        if (Coincide(hashVigente, datos.Contrasena))
             throw new ExcepcionNegocio("La nueva contraseña debe ser distinta de la actual.");
 
         await _repositorio.RestablecerContrasena(idUsuario, idUsuario, _hasher.HashPassword(string.Empty, datos.Contrasena));
 
         // se vuelve a leer: la sesion nueva tiene que salir de lo que quedo en la base
         var actualizado = await _repositorio.ObtenerPorId(idUsuario);
-        return ArmarSesion(actualizado!);
+        return ArmarSesion(actualizado!, conTemporal: false);
     }
+
+    private bool Coincide(string hash, string contrasena) =>
+        _hasher.VerifyHashedPassword(string.Empty, hash, contrasena) != PasswordVerificationResult.Failed;
 
     private static bool TemporalVencida(TB_USUARIO usuario) =>
         usuario.TieneContrasenaTemporal
         && usuario.VigenciaContrasenaTemporal is { } vigencia
         && vigencia < DateTime.Now;
 
-    private SesionDto ArmarSesion(TB_USUARIO usuario)
+    private SesionDto ArmarSesion(TB_USUARIO usuario, bool conTemporal)
     {
-        var (token, expira) = _emisor.Emitir(usuario);
+        var (token, expira) = _emisor.Emitir(usuario, conTemporal);
 
         return new SesionDto
         {
@@ -136,7 +166,7 @@ public class AccesoServicio : IAccesoServicio
             Correo = usuario.Correo,
             IdRol = usuario.IdRol,
             NombreRol = usuario.IdRolNavigation.Nombre,
-            TieneContrasenaTemporal = usuario.TieneContrasenaTemporal
+            TieneContrasenaTemporal = conTemporal
         };
     }
 
@@ -146,5 +176,6 @@ public class AccesoServicio : IAccesoServicio
         $"Su contraseña temporal es: {temporal}\n" +
         $"Sirve hasta el {vigencia:dd/MM/yyyy HH:mm}. Al entrar le vamos a pedir que escriba una definitiva.\n\n" +
         (string.IsNullOrWhiteSpace(_opcionesCorreo.UrlInicioSesion) ? string.Empty : $"Inicie sesión aquí: {_opcionesCorreo.UrlInicioSesion}\n\n") +
+        "Su contraseña de siempre sigue funcionando: la temporal solo hace falta si no la recuerda.\n" +
         "Si usted no lo solicitó, puede ignorar este mensaje.\n";
 }

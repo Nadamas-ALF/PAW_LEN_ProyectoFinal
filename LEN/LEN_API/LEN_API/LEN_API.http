@@ -83,7 +83,8 @@ Authorization: Bearer {{Token}}
 GET {{LEN_API_HostAddress}}/api/diagnostico/correo?destino=cambiar-por-un-buzon-real
 Accept: application/json
 
-### Recuperacion (HU-ACC-004): 204 siempre, exista el correo o no
+### Recuperacion (HU-ACC-004): 204 siempre y enseguida, exista el correo o no (ERR-05).
+### El envio sale despues, en segundo plano. La contrasena de siempre sigue sirviendo (ERR-03)
 POST {{LEN_API_HostAddress}}/api/acceso/recuperacion
 Content-Type: application/json
 
@@ -121,7 +122,9 @@ Content-Type: application/json
   "confirmarContrasena": "una-nueva-clave-1"
 }
 
-### Cambio obligatorio (HU-ACC-006): con el token de una sesion de temporal no pide la actual. 200
+### Cambio obligatorio (HU-ACC-006): con el token de una sesion de temporal no pide la actual. 200.
+### Si la cuenta tiene una temporal pendiente pero se entro con la de siempre, la pide: 400.
+### El token con que se llama queda revocado: despues de esto, acceso/yo con el da 401
 POST {{LEN_API_HostAddress}}/api/acceso/cambiar-contrasena
 Authorization: Bearer {{Token}}
 Content-Type: application/json
@@ -139,6 +142,28 @@ Content-Type: application/json
   "contrasena": "una-nueva-clave-1",
   "confirmarContrasena": "una-nueva-clave-1"
 }
+
+### F13b - Sesion con temporal y cierre de sesion
+@TokenTemporal = pegar-aqui-el-token-de-una-sesion-abierta-con-la-temporal
+
+### Sesion con temporal contra un endpoint con rol: 403 (ERR-11). Con una sesion normal: 200
+GET {{LEN_API_HostAddress}}/api/favoritos/mios
+Authorization: Bearer {{TokenTemporal}}
+
+### La misma sesion contra lo que si tiene permitido: 200
+GET {{LEN_API_HostAddress}}/api/acceso/yo
+Authorization: Bearer {{TokenTemporal}}
+
+### Cerrar sesion (HU-ACC-003): 204. Revoca solo este token (ERR-04)
+POST {{LEN_API_HostAddress}}/api/acceso/cerrar-sesion
+Authorization: Bearer {{Token}}
+
+### El mismo token despues de cerrar: 401. Cerrar de nuevo con el tambien da 401
+GET {{LEN_API_HostAddress}}/api/acceso/yo
+Authorization: Bearer {{Token}}
+
+### Cerrar sesion sin token: 401
+POST {{LEN_API_HostAddress}}/api/acceso/cerrar-sesion
 
 ### Asignar temporal generada por el API (HU-USR-005): 200 con { vigencia, correoEnviado, contrasenaGenerada }
 POST {{LEN_API_HostAddress}}/api/usuarios/{{IdUsuario}}/contrasena-temporal
@@ -170,3 +195,47 @@ Authorization: Bearer {{Token}}
 Content-Type: application/json
 
 {}
+
+
+### BT-13 - Tablero y reportes. Solo Administrador: usa {{TokenAdmin}}
+@Anio = 2026
+@FechaInicio = 2026-11-01
+@FechaFin = 2026-12-31
+
+### Tablero (HU-REP-001 y 002): 200 con resumen, comparacion, actividad y las series del anio
+GET {{LEN_API_HostAddress}}/api/tablero?anio={{Anio}}
+Authorization: Bearer {{TokenAdmin}}
+
+### Sin anio: el actual
+GET {{LEN_API_HostAddress}}/api/tablero
+Authorization: Bearer {{TokenAdmin}}
+
+### Anio fuera de rango: 400 con { mensaje }
+GET {{LEN_API_HostAddress}}/api/tablero?anio=1999
+Authorization: Bearer {{TokenAdmin}}
+
+### Sin token: 401
+GET {{LEN_API_HostAddress}}/api/tablero
+
+### Con token de Cliente: 403
+GET {{LEN_API_HostAddress}}/api/tablero
+Authorization: Bearer {{Token}}
+
+### Reporte de ventas (HU-REP-003): 200 con { fechaInicio, fechaFin, resumen, ventasPorDia, productosMasVendidos }
+GET {{LEN_API_HostAddress}}/api/reportes/ventas?fechaInicio={{FechaInicio}}&fechaFin={{FechaFin}}
+Authorization: Bearer {{TokenAdmin}}
+
+### Rango invertido: 400 con { mensaje }
+GET {{LEN_API_HostAddress}}/api/reportes/ventas?fechaInicio={{FechaFin}}&fechaFin={{FechaInicio}}
+Authorization: Bearer {{TokenAdmin}}
+
+### Falta una fecha: 400 con { mensaje }
+GET {{LEN_API_HostAddress}}/api/reportes/ventas?fechaInicio={{FechaInicio}}
+Authorization: Bearer {{TokenAdmin}}
+
+### Sin token: 401
+GET {{LEN_API_HostAddress}}/api/reportes/ventas?fechaInicio={{FechaInicio}}&fechaFin={{FechaFin}}
+
+### Con token de Cliente: 403
+GET {{LEN_API_HostAddress}}/api/reportes/ventas?fechaInicio={{FechaInicio}}&fechaFin={{FechaFin}}
+Authorization: Bearer {{Token}}

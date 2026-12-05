@@ -54,6 +54,8 @@ public partial class ContextoLen : DbContext
 
     public virtual DbSet<TB_ROL> TB_ROL { get; set; }
 
+    public virtual DbSet<TB_SESION_REVOCADA> TB_SESION_REVOCADA { get; set; }
+
     public virtual DbSet<TB_USUARIO> TB_USUARIO { get; set; }
 
     public virtual DbSet<TB_VARIANTE_PRODUCTO> TB_VARIANTE_PRODUCTO { get; set; }
@@ -395,6 +397,8 @@ public partial class ContextoLen : DbContext
 
             entity.HasIndex(e => new { e.Destacado, e.Activo }, "IX_Producto_Destacado").HasFilter("([Destacado]=(1))");
 
+            entity.HasIndex(e => e.Stock, "IX_Producto_Stock_Activo").HasFilter("([Activo]=(1))");
+
             entity.Property(e => e.Activo).HasDefaultValue(true, "DF_Producto_Activo");
             entity.Property(e => e.FechaCreacion)
                 .HasPrecision(0)
@@ -429,6 +433,25 @@ public partial class ContextoLen : DbContext
             entity.Property(e => e.Nombre).HasMaxLength(50);
         });
 
+        modelBuilder.Entity<TB_SESION_REVOCADA>(entity =>
+        {
+            entity.HasKey(e => e.IdSesionRevocada).HasName("PK_SesionRevocada");
+
+            entity.HasIndex(e => e.FechaVencimiento, "IX_SesionRevocada_FechaVencimiento");
+
+            entity.HasIndex(e => e.Jti, "UQ_SesionRevocada_Jti").IsUnique();
+
+            entity.Property(e => e.FechaRevocacion)
+                .HasPrecision(0)
+                .HasDefaultValueSql("(sysdatetime())", "DF_SesionRevocada_FechaRevocacion");
+            entity.Property(e => e.FechaVencimiento).HasPrecision(0);
+
+            entity.HasOne(d => d.IdUsuarioNavigation).WithMany(p => p.TB_SESION_REVOCADA)
+                .HasForeignKey(d => d.IdUsuario)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_SesionRevocada_Usuario");
+        });
+
         modelBuilder.Entity<TB_USUARIO>(entity =>
         {
             entity.HasKey(e => e.IdUsuario).HasName("PK_Usuario");
@@ -443,6 +466,7 @@ public partial class ContextoLen : DbContext
             entity.Property(e => e.Apellido).HasMaxLength(100);
             entity.Property(e => e.Cedula).HasMaxLength(20);
             entity.Property(e => e.ContrasenaHash).HasMaxLength(255);
+            entity.Property(e => e.ContrasenaTemporalHash).HasMaxLength(255);
             entity.Property(e => e.Correo).HasMaxLength(150);
             entity.Property(e => e.FechaRegistro)
                 .HasPrecision(0)

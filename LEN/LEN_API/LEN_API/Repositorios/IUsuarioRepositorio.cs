@@ -14,8 +14,9 @@ public interface IUsuarioRepositorio
     // Lo mismo por id
     Task<TB_USUARIO?> ObtenerPorId(int idUsuario);
 
-    // SP_Usuario_AsignarContrasenaTemporal. Reemplaza la contrasena y marca la nueva como temporal
-    Task AsignarContrasenaTemporal(int idUsuarioAccion, int idUsuario, string contrasenaHash, DateTime vigencia);
+    // SP_Usuario_AsignarContrasenaTemporal. Marca la nueva como temporal. Con conservarActual la
+    // de siempre sigue sirviendo (recuperacion); sin el, la temporal la reemplaza (administrador)
+    Task AsignarContrasenaTemporal(int idUsuarioAccion, int idUsuario, string contrasenaHash, DateTime vigencia, bool conservarActual);
 
     // SP_Usuario_RestablecerContrasena. Deja la contrasena como definitiva y limpia la marca de temporal
     Task RestablecerContrasena(int idUsuarioAccion, int idUsuario, string contrasenaHash);

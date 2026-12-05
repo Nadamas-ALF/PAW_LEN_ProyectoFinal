@@ -588,79 +588,10 @@ namespace LEN_Web.Utilidades
 
         public const int PedidosCanceladosHistoricos = 4;
 
-        public static TableroViewModel Tablero()
-        {
-            var ventas = VentasDelAnio();
-
-            return new TableroViewModel
-            {
-                TotalVentas = ventas.Sum(venta => venta.Total),
-                TotalPedidos = TotalPedidosHistoricos,
-                PedidosPorPreparar = 8,
-                TotalClientesActivos = ClientesActivosHistoricos,
-                TotalProductosAgotados = Catalogo.Count(producto => producto.Activo && producto.Stock == 0),
-                VentasMensuales = ventas,
-                ActividadesRecientes =
-                [
-                    new()
-                    {
-                        Titulo = "Pedido #37",
-                        Descripcion = "Luis Castro Pineda realizo un pedido por " + FormatoMoneda.Colones(18400m),
-                        Fecha = new DateTime(2026, 9, 26, 10, 14, 0),
-                        Tipo = "Entregado",
-                        ClaseCssEstado = "estado-pedido-entregado",
-                    },
-                    new()
-                    {
-                        Titulo = "Pedido #36",
-                        Descripcion = "Ana Mora Jimenez realizo un pedido por " + FormatoMoneda.Colones(25000m),
-                        Fecha = new DateTime(2026, 9, 25, 16, 2, 0),
-                        Tipo = "En preparacion",
-                        ClaseCssEstado = "estado-pedido-preparacion",
-                    },
-                    new()
-                    {
-                        Titulo = "Pedido #35",
-                        Descripcion = "Sofia Ramirez Leon realizo un pedido por " + FormatoMoneda.Colones(4500m),
-                        Fecha = new DateTime(2026, 9, 24, 9, 31, 0),
-                        Tipo = "Cancelado",
-                        ClaseCssEstado = "estado-pedido-cancelado",
-                    },
-                ],
-            };
-        }
-
-        // Los doce meses siempre, con cero donde no hubo ventas. El porcentaje se
-        // calcula contra el mes mas alto y se redondea a pasos de 5, con minimo 5
-        // si hubo alguna venta: asi diciembre no se ve igual que octubre
-        private static List<VentaMensual> VentasDelAnio()
-        {
-            var meses = new[] { "Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic" };
-            var totales = new[] { 42000m, 58000m, 71500m, 64000m, 88300m, 121000m, 96500m, 103000m, 79000m, 0m, 0m, 2500m };
-            var mayor = totales.Max();
-
-            return meses
-                .Select((mes, indice) => new VentaMensual
-                {
-                    Mes = mes,
-                    Total = totales[indice],
-                    Porcentaje = PorcentajeBarra(totales[indice], mayor),
-                })
-                .ToList();
-        }
-
-        private static int PorcentajeBarra(decimal total, decimal mayor)
-        {
-            if (total <= 0 || mayor <= 0)
-            {
-                return 0;
-            }
-
-            var crudo = (double)(total / mayor) * 100;
-            var paso = (int)Math.Round(crudo / 5, MidpointRounding.AwayFromZero) * 5;
-
-            return Math.Max(5, paso);
-        }
+        // Lo que se vendio cada mes del anio de ejemplo. Ya no lo pinta el
+        // tablero: queda porque Pagos suma de aca su total recaudado
+        private static readonly decimal[] VentasDelAnio =
+            [42000m, 58000m, 71500m, 64000m, 88300m, 121000m, 96500m, 103000m, 79000m, 0m, 0m, 2500m];
 
         // ----------------------------------------------------------------
         // Panel: productos
@@ -989,7 +920,7 @@ namespace LEN_Web.Utilidades
                 // agregado que el tablero, para que las dos pantallas no digan
                 // cifras distintas de lo mismo
                 TotalPagos = TotalPedidosHistoricos + PedidosCanceladosHistoricos,
-                TotalRecaudado = VentasDelAnio().Sum(venta => venta.Total),
+                TotalRecaudado = VentasDelAnio.Sum(),
                 PagosAnulados = PedidosCanceladosHistoricos,
 
                 // Estos dos si son una comparacion de fecha real, no un
@@ -1314,76 +1245,6 @@ namespace LEN_Web.Utilidades
                 Activo = false, FechaRegistro = new DateTime(2026, 7, 9),
             },
         ];
-
-        // ----------------------------------------------------------------
-        // Panel: reportes
-        // ----------------------------------------------------------------
-
-        // El rango que la pantalla propone al abrirse sin filtros
-        public const string ReporteDesdePorOmision = "2026-09-01";
-
-        public const string ReporteHastaPorOmision = "2026-09-30";
-
-        // Todo sale del libro de pedidos. Cuentan como venta Pagado,
-        // En preparacion y Entregado: el cancelado no suma
-        public static ReporteVentasViewModel Reporte(string? fechaInicio, string? fechaFin)
-        {
-            var desde = string.IsNullOrWhiteSpace(fechaInicio) ? ReporteDesdePorOmision : fechaInicio;
-            var hasta = string.IsNullOrWhiteSpace(fechaFin) ? ReporteHastaPorOmision : fechaFin;
-
-            var vendidos = EntreFechas(
-                    LibroPedidos.Where(pedido => pedido.IdEstado != 4),
-                    pedido => pedido.Fecha,
-                    desde,
-                    hasta)
-                .ToList();
-
-            return new ReporteVentasViewModel
-            {
-                FechaInicio = desde,
-                FechaFin = hasta,
-
-                Resumen = new ResumenReporte
-                {
-                    TotalVentas = vendidos.Sum(TotalDe),
-                    CantidadPedidos = vendidos.Count,
-                    ProductosVendidos = vendidos.Sum(pedido =>
-                        pedido.Lineas.Sum(linea => linea.Cantidad)),
-                },
-
-                // Solo los dias con ventas, ordenados del mas viejo al mas nuevo
-                VentasPorDia = vendidos
-                    .GroupBy(pedido => pedido.Fecha.Date)
-                    .OrderBy(grupo => grupo.Key)
-                    .Select(grupo => new VentaPorDia
-                    {
-                        Fecha = grupo.Key,
-                        CantidadPedidos = grupo.Count(),
-                        TotalVentas = grupo.Sum(TotalDe),
-                    })
-                    .ToList(),
-
-                ProductosMasVendidos = vendidos
-                    .SelectMany(pedido => pedido.Lineas)
-                    .GroupBy(linea => linea.IdProducto)
-                    .Select(grupo =>
-                    {
-                        var producto = Catalogo.First(fila => fila.Id == grupo.Key);
-
-                        return new ProductoVendido
-                        {
-                            IdProducto = producto.Id,
-                            NombreProducto = producto.Nombre,
-                            NombreCategoria = producto.Categoria,
-                            UnidadesVendidas = grupo.Sum(linea => linea.Cantidad),
-                            TotalVendido = grupo.Sum(linea => linea.Cantidad) * producto.Precio,
-                        };
-                    })
-                    .OrderByDescending(producto => producto.UnidadesVendidas)
-                    .ThenByDescending(producto => producto.TotalVendido)
-                    .ToList(),
-            };
-        }
 
         // ----------------------------------------------------------------
         // Apoyo

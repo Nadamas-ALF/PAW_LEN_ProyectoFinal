@@ -1,7 +1,7 @@
 namespace LEN_Web.Models
 {
-    // Reporte de ventas por rango de fechas. Los tres bloques salen de tres
-    // procedimientos distintos con el mismo rango
+    // Reporte de ventas por rango de fechas. Es la respuesta de
+    // GET api/reportes/ventas tal cual, mas lo que se escribio en el formulario
     //
     // Cuentan como venta los pedidos Pagado, En preparacion o Entregado. Los
     // cancelados no suman
@@ -13,9 +13,7 @@ namespace LEN_Web.Models
         public int CantidadPedidos { get; set; }
 
         // Dice si conviene subir precios o vender mas unidades
-        public decimal TicketPromedio => CantidadPedidos == 0
-            ? 0m
-            : TotalVentas / CantidadPedidos;
+        public decimal TicketPromedio { get; set; }
 
         // Suma de unidades, no de lineas
         public int ProductosVendidos { get; set; }
@@ -45,8 +43,10 @@ namespace LEN_Web.Models
 
     public class ReporteVentasViewModel
     {
-        // Las dos son obligatorias. Los procedimientos rechazan con THROW 50000
-        // si falta una o si el inicio es posterior al fin
+        // Falso cuando las fechas se rechazaron: no hay nada que mostrar
+        public bool HayResultado { get; set; }
+
+        // Tal como van en el campo de fecha: aaaa-mm-dd
         public string FechaInicio { get; set; } = string.Empty;
 
         public string FechaFin { get; set; } = string.Empty;

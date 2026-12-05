@@ -174,12 +174,15 @@ namespace LEN_Web.Controllers
                 : RedirectToAction("Index", "Home");
         }
 
-        // Solo del Web: sin cookie no hay token que mandar, asi que no hace falta endpoint
+        // Primero el API revoca el token, despues se borra la cookie: sin eso una copia del
+        // token seguiria sirviendo hasta vencer. Si el API no responde la sesion se cierra
+        // igual en el navegador, que es lo que la persona pidio
         [HttpPost]
         [Authorize]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> CerrarSesion()
         {
+            await _api.Enviar(HttpMethod.Post, "acceso/cerrar-sesion");
             await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             TempData["MensajeExito"] = "Cerr&oacute; sesi&oacute;n correctamente.";
             return RedirectToAction("Index", "Home");

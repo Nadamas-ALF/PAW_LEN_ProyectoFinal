@@ -1,0 +1,52 @@
+@*
+Grafico de barras del tablero, sin libreria: el largo es una clase por pasos de 5
+Vertical para las series por mes, con una tabla oculta para el lector de pantalla
+Horizontal para un top, como lista con el valor escrito al lado de cada nombre
+El panel y el estado vacio los pone la vista
+*@
+@model GraficoBarrasViewModel
+
+@if (Model.Horizontal)
+{
+    <ul class="LenBarras" aria-label="@Html.Raw(Model.Descripcion)">
+        @foreach (var barra in Model.Barras)
+        {
+            <li class="LenBarras-Fila">
+                <div class="LenBarras-Cabecera">
+                    <span class="LenBarras-Etiqueta">@barra.Etiqueta</span>
+                    <span class="LenBarras-Valor">@Html.Raw(barra.Valor)</span>
+                </div>
+                <div class="LenBarras-Pista" aria-hidden="true">
+                    <div class="LenBarras-Relleno LenBarras-Relleno--@barra.Porcentaje"></div>
+                </div>
+            </li>
+        }
+    </ul>
+}
+else
+{
+    <div class="LenGrafico" aria-hidden="true">
+        @foreach (var barra in Model.Barras)
+        {
+            <div class="LenGrafico-Columna" title="@barra.Etiqueta: @Html.Raw(barra.Valor)">
+                <div class="LenGrafico-Zona">
+                    <div class="LenGrafico-Barra LenGrafico-Barra--@barra.Porcentaje"></div>
+                </div>
+                <span class="LenGrafico-Mes">@barra.Etiqueta</span>
+            </div>
+        }
+    </div>
+
+    <table class="visually-hidden">
+        <caption>@Html.Raw(Model.Descripcion)</caption>
+        <tbody>
+            @foreach (var barra in Model.Barras)
+            {
+                <tr>
+                    <th scope="row">@barra.Etiqueta</th>
+                    <td>@Html.Raw(barra.Valor)</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}

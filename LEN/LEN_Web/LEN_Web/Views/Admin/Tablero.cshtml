@@ -1,13 +1,27 @@
 @*
-Panel principal. Origen Admin/Tablero.html. Layout _LayoutAdmin. Solo Administrador
-Datos de TableroViewModel mientras no existan los tres SP_Tablero_*
-Cuatro indicadores, grafico de ventas por mes y actividad reciente
-La clase de la barra sale del porcentaje que calcula el modelo, en pasos de 5
-El color del punto de actividad sale de TB_ESTADO_PEDIDO.ClaseCss
+Panel principal. Origen Admin/Tablero.html, redisenado en BT-13. Layout _LayoutAdmin. Solo Administrador
+Datos de GET api/tablero: resumen y actividad de hoy, series del anio elegido
+Indicadores con comparacion contra el mes anterior, actividad con enlace al pedido
+y graficos en pestanas. El anio y la pestana viajan por GET; len.js mantiene la
+pestana en la direccion al cambiarla. Los colores de la dona estan en len.css
 *@
 @model TableroViewModel
 @{
     ViewData["Titulo"] = "Panel principal";
+
+    var cultura = new System.Globalization.CultureInfo("es-CR");
+    var comparacionVentas = Model.Comparar(Model.Comparacion.VentasMesActual, Model.Comparacion.VentasMesAnterior, "ventas");
+    var comparacionPedidos = Model.Comparar(Model.Comparacion.PedidosMesActual, Model.Comparacion.PedidosMesAnterior, "pedidos");
+    var comparacionClientes = Model.Comparar(Model.Comparacion.ClientesNuevosMesActual, Model.Comparacion.ClientesNuevosMesAnterior, "clientes nuevos");
+    var agotados = Model.Resumen.TotalProductosAgotados;
+
+    var titulosPestanas = new Dictionary<string, (string Texto, string Icono)>
+    {
+        ["ventas"] = ("Ventas", "currency-dollar"),
+        ["pedidos"] = ("Pedidos", "bag-check"),
+        ["productos"] = ("Productos", "gem"),
+        ["clientes"] = ("Clientes", "people"),
+    };
 }
 
 <partial name="_Encabezado" model="@(new EncabezadoViewModel {
@@ -23,78 +37,53 @@ El color del punto de actividad sale de TB_ESTADO_PEDIDO.ClaseCss
             Clase = "LenBoton LenBoton--Grafito" },
     ] })" />
 
-<section class="row g-4 mb-4" aria-label="Indicadores principales">
-
-    <div class="col-12 col-sm-6 col-xl-3">
-        <partial name="_Indicador" model="@(new IndicadorViewModel {
-            Rotulo = "Ventas",
-            Icono = "currency-dollar",
-            Valor = FormatoMoneda.ColonesSinDecimales(Model.TotalVentas),
-            Pie = "Ventas registradas" })" />
-    </div>
-
-    <div class="col-12 col-sm-6 col-xl-3">
-        <partial name="_Indicador" model="@(new IndicadorViewModel {
-            Rotulo = "Pedidos",
-            Icono = "bag-check",
-            Valor = Model.TotalPedidos.ToString(),
-            Pie = $"{Model.PedidosPorPreparar} por preparar" })" />
-    </div>
-
-    <div class="col-12 col-sm-6 col-xl-3">
-        <partial name="_Indicador" model="@(new IndicadorViewModel {
-            Rotulo = "Clientes",
-            Icono = "people",
-            Valor = Model.TotalClientesActivos.ToString(),
-            Pie = "Clientes activos" })" />
-    </div>
-
-    <div class="col-12 col-sm-6 col-xl-3">
-        <partial name="_Indicador" model="@(new IndicadorViewModel {
-            Rotulo = "Productos agotados",
-            Icono = "exclamation-triangle",
-            Valor = Model.TotalProductosAgotados.ToString(),
-            Pie = "Requieren revisi&oacute;n",
-            UrlPie = Url.Action("Productos", "Admin"),
-            Atencion = true })" />
-    </div>
-</section>
-
-
-<section class="row g-4">
+<section class="row g-4 mb-4">
 
     <div class="col-12 col-xl-8">
-        <article class="LenPanel h-100">
-            <h2 class="LenPanel-Titulo">
-                <i class="bi bi-graph-up-arrow" aria-hidden="true"></i>
-                Rendimiento de ventas
-            </h2>
-            <p class="LenPanel-Texto">
-                Resumen mensual de las ventas registradas durante @DateTime.Now.Year.
-            </p>
+        <h2 class="visually-hidden">Indicadores principales</h2>
+        <div class="row g-4">
+            <div class="col-12 col-sm-6">
+                <partial name="_Indicador" model="@(new IndicadorViewModel {
+                    Rotulo = "Ventas",
+                    Icono = "currency-dollar",
+                    Valor = FormatoMoneda.ColonesSinDecimales(Model.Resumen.TotalVentas),
+                    Pie = $"{FormatoMoneda.ColonesSinDecimales(Model.Comparacion.VentasMesActual)} en lo que va de {Model.MesActual}",
+                    Tendencia = comparacionVentas.Tendencia,
+                    TextoTendencia = comparacionVentas.Texto })" />
+            </div>
 
-            @if (Model.VentasMensuales.Count > 0)
-            {
-                <div class="LenGrafico">
-                    @foreach (var venta in Model.VentasMensuales)
-                    {
-                        <div class="LenGrafico-Columna" title="@FormatoMoneda.ColonesSinDecimales(venta.Total)">
-                            <div class="LenGrafico-Zona">
-                                <div class="LenGrafico-Barra LenGrafico-Barra--@venta.Porcentaje"></div>
-                            </div>
-                            <span class="LenGrafico-Mes">@venta.Mes</span>
-                        </div>
-                    }
-                </div>
-            }
-            else
-            {
-                <partial name="_Vacio" model="@(new VacioViewModel {
-                    Titulo = "Sin datos de ventas",
-                    Texto = "No hay informaci&oacute;n de ventas disponible.",
-                    Clases = "LenVacio--Compacto mt-3" })" />
-            }
-        </article>
+            <div class="col-12 col-sm-6">
+                <partial name="_Indicador" model="@(new IndicadorViewModel {
+                    Rotulo = "Pedidos",
+                    Icono = "bag-check",
+                    Valor = Model.Resumen.TotalPedidos.ToString(),
+                    Pie = $"{Model.Comparacion.PedidosMesActual} en {Model.MesActual} &middot; {Model.Resumen.PedidosPorPreparar} por preparar",
+                    Tendencia = comparacionPedidos.Tendencia,
+                    TextoTendencia = comparacionPedidos.Texto })" />
+            </div>
+
+            <div class="col-12 col-sm-6">
+                <partial name="_Indicador" model="@(new IndicadorViewModel {
+                    Rotulo = "Clientes activos",
+                    Icono = "people",
+                    Valor = Model.Resumen.TotalClientesActivos.ToString(),
+                    Pie = $"{Model.Comparacion.ClientesNuevosMesActual} nuevos en {Model.MesActual}",
+                    Tendencia = comparacionClientes.Tendencia,
+                    TextoTendencia = comparacionClientes.Texto })" />
+            </div>
+
+            <div class="col-12 col-sm-6">
+                <partial name="_Indicador" model="@(new IndicadorViewModel {
+                    Rotulo = "Productos agotados",
+                    Icono = "exclamation-triangle",
+                    Valor = agotados.ToString(),
+                    Pie = agotados > 0
+                        ? $"De {Model.Resumen.TotalProductosActivos} activos. Requieren revisi&oacute;n"
+                        : $"Los {Model.Resumen.TotalProductosActivos} activos tienen stock",
+                    UrlPie = agotados > 0 ? Url.Action("Productos", "Admin") : null,
+                    Aviso = agotados > 0 })" />
+            </div>
+        </div>
     </div>
 
 
@@ -104,20 +93,25 @@ El color del punto de actividad sale de TB_ESTADO_PEDIDO.ClaseCss
                 <i class="bi bi-activity" aria-hidden="true"></i>
                 Actividad reciente
             </h2>
-            <p class="LenPanel-Texto">&Uacute;ltimas actualizaciones del sistema.</p>
+            <p class="LenPanel-Texto">&Uacute;ltimos pedidos recibidos.</p>
 
-            @if (Model.ActividadesRecientes.Count > 0)
+            @if (Model.ActividadReciente.Count > 0)
             {
                 <ul class="LenActividad">
-                    @foreach (var actividad in Model.ActividadesRecientes)
+                    @foreach (var actividad in Model.ActividadReciente)
                     {
                         <li class="LenActividad-Item">
                             <span class="LenPunto @actividad.ClaseCssEstado" aria-hidden="true"></span>
                             <div>
-                                <p class="LenActividad-Titulo">@actividad.Titulo</p>
-                                <p class="LenActividad-Texto">@actividad.Descripcion</p>
+                                <p class="LenActividad-Titulo">
+                                    <a class="LenEnlace" asp-controller="Admin" asp-action="PedidoDetalle"
+                                       asp-route-idPedido="@actividad.IdPedido">@actividad.Titulo</a>
+                                </p>
+                                <p class="LenActividad-Texto">
+                                    @actividad.NombreCliente realiz&oacute; un pedido por @FormatoMoneda.Colones(actividad.Total)
+                                </p>
                                 <small class="LenActividad-Fecha">
-                                    @actividad.Fecha.ToString("dd/MM/yyyy hh:mm tt", new System.Globalization.CultureInfo("es-CR"))
+                                    @actividad.Fecha.ToString("dd/MM/yyyy hh:mm tt", cultura)
                                     &middot; @actividad.Tipo
                                 </small>
                             </div>
@@ -129,9 +123,178 @@ El color del punto de actividad sale de TB_ESTADO_PEDIDO.ClaseCss
             {
                 <partial name="_Vacio" model="@(new VacioViewModel {
                     Titulo = "Sin actividad reciente",
-                    Texto = "Las acciones recientes aparecer&aacute;n aqu&iacute;.",
+                    Texto = "Los pedidos nuevos aparecer&aacute;n aqu&iacute;.",
                     Clases = "LenVacio--Compacto mt-3" })" />
             }
         </article>
+    </div>
+</section>
+
+
+<section class="LenPanel" aria-labelledby="TituloGraficos">
+
+    <div class="LenTablero-Cabecera">
+        <div>
+            <h2 class="LenPanel-Titulo" id="TituloGraficos">
+                <i class="bi bi-bar-chart" aria-hidden="true"></i>
+                Rendimiento de @Model.Anio
+            </h2>
+            <p class="LenPanel-Texto">Ventas, pedidos, productos y clientes del a&ntilde;o elegido.</p>
+        </div>
+
+        <form method="get" asp-controller="Admin" asp-action="Tablero" class="LenTablero-Anio">
+            <label class="LenEtiqueta" for="Anio">A&ntilde;o</label>
+            <select class="LenCampo" id="Anio" name="anio">
+                @foreach (var anio in Model.AniosDisponibles)
+                {
+                    <option value="@anio" selected="@(anio == Model.Anio)">@anio</option>
+                }
+            </select>
+            <input type="hidden" name="pestana" value="@Model.Pestana" data-len-pestana-campo>
+            <button type="submit" class="LenBoton LenBoton--Secundario">Ver</button>
+        </form>
+    </div>
+
+    <ul class="nav nav-tabs LenPestanas" role="tablist" data-len-pestanas>
+        @foreach (var pestana in TableroViewModel.Pestanas)
+        {
+            var activa = pestana == Model.Pestana;
+
+            <li class="nav-item" role="presentation">
+                <button type="button" class="nav-link @(activa ? "active" : null)"
+                        id="Pestana-@pestana" data-bs-toggle="tab" data-bs-target="#Panel-@pestana"
+                        role="tab" aria-controls="Panel-@pestana" aria-selected="@(activa ? "true" : "false")"
+                        data-len-pestana="@pestana">
+                    <i class="bi bi-@titulosPestanas[pestana].Icono" aria-hidden="true"></i>
+                    @titulosPestanas[pestana].Texto
+                </button>
+            </li>
+        }
+    </ul>
+
+    <div class="tab-content LenPestanas-Contenido">
+
+        <div class="tab-pane @(Model.Pestana == "ventas" ? "show active" : null)" id="Panel-ventas"
+             role="tabpanel" aria-labelledby="Pestana-ventas" tabindex="0">
+            @if (Model.HayVentas)
+            {
+                <div class="row g-4">
+                    <div class="col-12 col-lg-6">
+                        <h3 class="LenGrafico-Titulo">Ventas por mes</h3>
+                        <partial name="_GraficoBarras" model="@Model.GraficoMensual(
+                            $"Ventas por mes en {Model.Anio}", m => m.TotalVentas, FormatoMoneda.ColonesSinDecimales)" />
+                    </div>
+                    <div class="col-12 col-lg-6">
+                        <h3 class="LenGrafico-Titulo">Ticket promedio por mes</h3>
+                        <partial name="_GraficoBarras" model="@Model.GraficoMensual(
+                            $"Ticket promedio por mes en {Model.Anio}", m => m.TicketPromedio, FormatoMoneda.ColonesSinDecimales)" />
+                    </div>
+                </div>
+            }
+            else
+            {
+                <partial name="_Vacio" model="@(new VacioViewModel {
+                    Titulo = $"Sin ventas en {Model.Anio}",
+                    Texto = "Cuando haya pedidos pagados en este a&ntilde;o, sus ventas aparecer&aacute;n aqu&iacute;.",
+                    Clases = "LenVacio--Compacto" })" />
+            }
+        </div>
+
+        <div class="tab-pane @(Model.Pestana == "pedidos" ? "show active" : null)" id="Panel-pedidos"
+             role="tabpanel" aria-labelledby="Pestana-pedidos" tabindex="0">
+            @if (Model.HayPedidos)
+            {
+                <div class="row g-4">
+                    <div class="col-12 col-lg-5">
+                        <h3 class="LenGrafico-Titulo">Pedidos por estado</h3>
+                        <div class="LenDona">
+                            <div class="LenDona-Figura">
+                                <svg class="LenDona-Grafico" viewBox="0 0 42 42" aria-hidden="true" focusable="false">
+                                    <circle class="LenDona-Fondo" cx="21" cy="21" r="15.91549" fill="none" stroke-width="6"></circle>
+                                    @foreach (var segmento in Model.SegmentosDona())
+                                    {
+                                        <circle class="LenDona-Segmento @segmento.ClaseCssEstado" cx="21" cy="21" r="15.91549"
+                                                fill="none" stroke-width="6"
+                                                stroke-dasharray="@segmento.Trazo" stroke-dashoffset="@segmento.Desfase"></circle>
+                                    }
+                                </svg>
+                                <div class="LenDona-Centro" aria-hidden="true">
+                                    <span class="LenDona-Total">@Model.TotalPedidosAnio</span>
+                                    <span class="LenDona-Rotulo">pedidos</span>
+                                </div>
+                            </div>
+
+                            <ul class="LenDona-Leyenda" aria-label="Pedidos de @Model.Anio por estado, @Model.TotalPedidosAnio en total">
+                                @foreach (var estado in Model.PedidosPorEstado)
+                                {
+                                    var porcentaje = Model.TotalPedidosAnio == 0 ? 0
+                                        : (int)Math.Round(estado.CantidadPedidos * 100m / Model.TotalPedidosAnio, MidpointRounding.AwayFromZero);
+
+                                    <li class="LenDona-Elemento">
+                                        <span class="LenDona-Muestra @estado.ClaseCssEstado" aria-hidden="true"></span>
+                                        <span class="LenDona-Nombre">@estado.NombreEstado</span>
+                                        <span class="LenDona-Cantidad">@estado.CantidadPedidos <span class="LenSuave">(@porcentaje %)</span></span>
+                                    </li>
+                                }
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="col-12 col-lg-7">
+                        <h3 class="LenGrafico-Titulo">Pedidos por mes</h3>
+                        <partial name="_GraficoBarras" model="@Model.GraficoMensual(
+                            $"Pedidos por mes en {Model.Anio}, sin cancelados", m => m.CantidadPedidos, v => v.ToString("0"))" />
+                        <p class="LenGrafico-Nota">Sin contar los cancelados.</p>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <partial name="_Vacio" model="@(new VacioViewModel {
+                    Titulo = $"Sin pedidos en {Model.Anio}",
+                    Texto = "Los pedidos del a&ntilde;o aparecer&aacute;n aqu&iacute; por estado y por mes.",
+                    Clases = "LenVacio--Compacto" })" />
+            }
+        </div>
+
+        <div class="tab-pane @(Model.Pestana == "productos" ? "show active" : null)" id="Panel-productos"
+             role="tabpanel" aria-labelledby="Pestana-productos" tabindex="0">
+            @if (Model.HayProductos)
+            {
+                <div class="row g-4">
+                    <div class="col-12 col-lg-6">
+                        <h3 class="LenGrafico-Titulo">Los m&aacute;s vendidos</h3>
+                        <partial name="_GraficoBarras" model="@Model.GraficoTopProductos()" />
+                    </div>
+                    <div class="col-12 col-lg-6">
+                        <h3 class="LenGrafico-Titulo">Ventas por categor&iacute;a</h3>
+                        <partial name="_GraficoBarras" model="@Model.GraficoCategorias()" />
+                    </div>
+                </div>
+            }
+            else
+            {
+                <partial name="_Vacio" model="@(new VacioViewModel {
+                    Titulo = $"Sin productos vendidos en {Model.Anio}",
+                    Texto = "Los productos y las categor&iacute;as que m&aacute;s venden aparecer&aacute;n aqu&iacute;.",
+                    Clases = "LenVacio--Compacto" })" />
+            }
+        </div>
+
+        <div class="tab-pane @(Model.Pestana == "clientes" ? "show active" : null)" id="Panel-clientes"
+             role="tabpanel" aria-labelledby="Pestana-clientes" tabindex="0">
+            @if (Model.HayClientes)
+            {
+                <h3 class="LenGrafico-Titulo">Clientes nuevos por mes</h3>
+                <partial name="_GraficoBarras" model="@Model.GraficoMensual(
+                    $"Clientes nuevos por mes en {Model.Anio}", m => m.CantidadClientes, v => v.ToString("0"))" />
+            }
+            else
+            {
+                <partial name="_Vacio" model="@(new VacioViewModel {
+                    Titulo = $"Sin clientes nuevos en {Model.Anio}",
+                    Texto = "Las cuentas de cliente creadas en el a&ntilde;o aparecer&aacute;n aqu&iacute; por mes.",
+                    Clases = "LenVacio--Compacto" })" />
+            }
+        </div>
     </div>
 </section>

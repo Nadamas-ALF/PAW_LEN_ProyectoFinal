@@ -29,6 +29,8 @@ public partial class TB_USUARIO
 
     public DateTime FechaRegistro { get; set; }
 
+    public string? ContrasenaTemporalHash { get; set; }
+
     public virtual TB_ROL IdRolNavigation { get; set; } = null!;
 
     public virtual ICollection<TB_BITACORA> TB_BITACORA { get; set; } = new List<TB_BITACORA>();
@@ -40,4 +42,6 @@ public partial class TB_USUARIO
     public virtual ICollection<TB_FAVORITO> TB_FAVORITO { get; set; } = new List<TB_FAVORITO>();
 
     public virtual ICollection<TB_PEDIDO> TB_PEDIDO { get; set; } = new List<TB_PEDIDO>();
+
+    public virtual ICollection<TB_SESION_REVOCADA> TB_SESION_REVOCADA { get; set; } = new List<TB_SESION_REVOCADA>();
 }

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using LEN_Web.Utilidades;
 using Microsoft.AspNetCore.Mvc;
 using LEN_Web.Models;
+using System.Globalization;
 
 
 namespace LEN_Web.Controllers
@@ -19,9 +20,38 @@ namespace LEN_Web.Controllers
             _api = api;
         }
 
-        public IActionResult Tablero()
+        // BT-13. HU-REP-001 y HU-REP-002. Sin anio, el actual. Una pestana que no
+        // existe abre la primera. El anio fuera de rango lo rechaza el API con 400:
+        // se avisa y se vuelve al anio actual en la misma pestana
+        public async Task<IActionResult> Tablero(int? anio, string? pestana)
         {
-            return View(DatosEjemplo.Tablero());
+            pestana = TableroViewModel.Pestanas.Contains(pestana) ? pestana : TableroViewModel.Pestanas[0];
+
+            var ruta = anio.HasValue ? $"tablero?anio={anio.Value}" : "tablero";
+            var resultado = await _api.Obtener<TableroViewModel>(ruta);
+
+            if (resultado.Tipo == TipoResultadoApi.Invalido)
+            {
+                TempData["MensajeError"] = resultado.MensajeHtml;
+                return RedirectToAction(nameof(Tablero), new { pestana });
+            }
+
+            if (resultado.Tipo == TipoResultadoApi.SinPermiso) return await this.SinPermiso(resultado);
+            if (!resultado.EsExito || resultado.Datos is null) return this.PaginaError(resultado);
+
+            var modelo = resultado.Datos;
+            var actual = DateTime.Now.Year;
+
+            modelo.Pestana = pestana!;
+            modelo.AniosDisponibles = Enumerable.Range(actual - 4, 5).Reverse().ToList();
+
+            if (!modelo.AniosDisponibles.Contains(modelo.Anio))
+            {
+                modelo.AniosDisponibles.Add(modelo.Anio);
+                modelo.AniosDisponibles.Sort((a, b) => b.CompareTo(a));
+            }
+
+            return View(modelo);
         }
 
         public async Task<IActionResult> Productos(
@@ -489,12 +519,55 @@ namespace LEN_Web.Controllers
         }
 
 
-        // Las dos fechas son obligatorias. Sin ellas se propone un rango en
-        // lugar de responder con un error: la pantalla tiene que abrir
-        public IActionResult Reportes(string? fechaInicio, string? fechaFin)
+        // BT-13. HU-REP-003. Sin fechas, el mes en curso. Si las fechas no sirven, la
+        // pantalla se queda con lo escrito y el aviso, sin resultados: no se redirige
+        public async Task<IActionResult> Reportes(string? fechaInicio, string? fechaFin)
         {
-            return View(DatosEjemplo.Reporte(fechaInicio, fechaFin));
+            if (string.IsNullOrWhiteSpace(fechaInicio) && string.IsNullOrWhiteSpace(fechaFin))
+            {
+                var hoy = DateTime.Today;
+                fechaInicio = new DateTime(hoy.Year, hoy.Month, 1).ToString("yyyy-MM-dd");
+                fechaFin = hoy.ToString("yyyy-MM-dd");
+            }
+
+            var sinResultado = new ReporteVentasViewModel
+            {
+                FechaInicio = fechaInicio ?? string.Empty,
+                FechaFin = fechaFin ?? string.Empty
+            };
+
+            // Una fecha mal escrita no llega al API, que la contestaria en ingles
+            if (!EsFechaOVacia(fechaInicio) || !EsFechaOVacia(fechaFin))
+            {
+                TempData["MensajeError"] = "Una de las fechas no es v&aacute;lida.";
+                return View(sinResultado);
+            }
+
+            // Falta una fecha, rango invertido y anio fuera de rango los rechaza el API
+            var resultado = await _api.Obtener<ReporteVentasViewModel>(
+                $"reportes/ventas?fechaInicio={fechaInicio}&fechaFin={fechaFin}");
+
+            if (resultado.Tipo == TipoResultadoApi.Invalido)
+            {
+                TempData["MensajeError"] = resultado.MensajeHtml;
+                return View(sinResultado);
+            }
+
+            if (resultado.Tipo == TipoResultadoApi.SinPermiso) return await this.SinPermiso(resultado);
+            if (!resultado.EsExito || resultado.Datos is null) return this.PaginaError(resultado);
+
+            // El API devuelve las fechas con hora y el campo de fecha no las entiende asi
+            var modelo = resultado.Datos;
+            modelo.FechaInicio = sinResultado.FechaInicio;
+            modelo.FechaFin = sinResultado.FechaFin;
+            modelo.HayResultado = true;
+
+            return View(modelo);
         }
+
+        private static bool EsFechaOVacia(string? fecha) =>
+            string.IsNullOrWhiteSpace(fecha) ||
+            DateTime.TryParseExact(fecha, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
 
         public IActionResult FacturaDetalle(int idFactura)
         {
