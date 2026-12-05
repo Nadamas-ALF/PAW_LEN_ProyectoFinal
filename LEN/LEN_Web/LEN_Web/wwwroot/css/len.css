@@ -748,6 +748,25 @@ select.LenCampo {
     max-width: 38ch;
 }
 
+/* El que sale de _Vacio. Las paginas de error no lo llevan */
+.LenVacio--Ilustrado {
+    border: 1px dashed var(--Len-Borde-Marcado);
+    border-radius: var(--Len-Radio-Medio);
+}
+
+.LenVacio-Ilustracion {
+    color: var(--Len-Texto-Suave);
+    display: block;
+    fill: none;
+    height: 4.5rem;
+    margin: 0 auto var(--Len-Espacio-2);
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2;
+    width: 4.5rem;
+}
+
 
 /* ----------------------------------------------------------------
    Paginacion
@@ -1015,14 +1034,31 @@ select.LenCampo {
 
 
 /* ----------------------------------------------------------------
-   Cabecera publica
-   Sin z-index para que el fondo del offcanvas no tape el menu
+   Cabecera publica fija arriba
    ---------------------------------------------------------------- */
 
 .LenCabecera {
     background-color: var(--Len-Fondo);
     border-bottom: 1px solid var(--Len-Borde);
-    position: relative;
+    position: sticky;
+    top: 0;
+    z-index: var(--Len-Z-Header);
+}
+
+/* El menu movil vive dentro de la cabecera: mientras esta abierto ella tiene
+   que quedar sobre el fondo oscuro de Bootstrap o el menu sale tapado */
+.LenCabecera:has(.offcanvas-lg.showing),
+.LenCabecera:has(.offcanvas-lg.show) {
+    z-index: var(--Len-Z-Flotante);
+}
+
+/* Que un enlace a una seccion no la deje debajo de la cabecera */
+html:has(.LenCabecera) {
+    scroll-padding-top: 8rem;
+}
+
+html:has(.LenAdmin) {
+    scroll-padding-top: 4.5rem;
 }
 
 .LenCabecera-Servicio {
@@ -1389,6 +1425,9 @@ select.LenCampo {
     justify-content: space-between;
     min-height: 3.5rem;
     padding-inline: var(--Len-Espacio-2);
+    position: sticky;
+    top: 0;
+    z-index: var(--Len-Z-Header);
 }
 
 .LenAdmin-Perfil {
@@ -2135,6 +2174,12 @@ a.LenBoton[aria-disabled="true"] {
     padding-block: var(--Len-Espacio-2);
 }
 
+.LenVacio--Compacto .LenVacio-Ilustracion {
+    height: 3rem;
+    margin-bottom: var(--Len-Espacio-1);
+    width: 3rem;
+}
+
 .LenBoton--PeligroContorno {
     background-color: transparent;
     border-color: var(--Len-Peligro);
@@ -2188,3 +2233,259 @@ a.LenBoton[aria-disabled="true"] {
     height: 4rem;
     width: 4rem;
 }
+
+/* ----------------------------------------------------------------
+   Tablero (BT-13)
+   ---------------------------------------------------------------- */
+
+.LenIndicador--Aviso {
+    border-color: var(--Len-Aviso);
+}
+
+/* La direccion va escrita en el texto; el color y la flecha la repiten */
+.LenIndicador-Tendencia {
+    align-items: center;
+    color: var(--Len-Texto-Suave);
+    display: inline-flex;
+    font-size: .8rem;
+    font-weight: 600;
+    gap: .3rem;
+}
+
+.LenIndicador-Tendencia--Sube { color: var(--Len-Exito); }
+.LenIndicador-Tendencia--Baja { color: var(--Len-Peligro); }
+
+.LenTablero-Cabecera {
+    align-items: flex-end;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--Len-Espacio-2);
+    justify-content: space-between;
+}
+
+.LenTablero-Anio {
+    align-items: center;
+    display: flex;
+    gap: var(--Len-Espacio-1);
+    margin-bottom: var(--Len-Espacio-3);
+}
+
+.LenTablero-Anio .LenEtiqueta {
+    margin: 0;
+}
+
+.LenTablero-Anio .LenCampo {
+    width: auto;
+}
+
+/* Pestanas de Bootstrap con subrayado en lugar de carpeta. En telefono se
+   deslizan de lado en vez de partirse en dos renglones */
+.LenPestanas {
+    --bs-nav-link-color: var(--Len-Texto-Suave);
+    --bs-nav-link-hover-color: var(--Len-Texto);
+    --bs-nav-tabs-border-color: var(--Len-Borde);
+    flex-wrap: nowrap;
+    gap: var(--Len-Espacio-0);
+    margin-bottom: var(--Len-Espacio-3);
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+
+.LenPestanas .nav-link {
+    align-items: center;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    display: inline-flex;
+    font-weight: 600;
+    gap: .4rem;
+    padding: .6rem .9rem;
+    white-space: nowrap;
+}
+
+.LenPestanas .nav-link.active {
+    background-color: transparent;
+    border-bottom-color: var(--Len-Accion);
+    color: var(--Len-Texto);
+}
+
+.LenPestanas .nav-link:focus-visible,
+.LenPestanas-Contenido > .tab-pane:focus-visible {
+    box-shadow: none;
+    outline: 2px solid var(--Len-Accion);
+    outline-offset: 2px;
+}
+
+.LenGrafico-Titulo {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: var(--Len-Espacio-2);
+}
+
+.LenGrafico-Nota {
+    color: var(--Len-Texto-Suave);
+    font-size: .8rem;
+    margin: var(--Len-Espacio-1) 0 0;
+}
+
+/* Barras horizontales: el valor va escrito al lado del nombre, la barra solo
+   da la proporcion. El ancho es una clase por pasos de 5, igual que LenGrafico */
+.LenBarras {
+    display: flex;
+    flex-direction: column;
+    gap: var(--Len-Espacio-2);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.LenBarras-Cabecera {
+    display: flex;
+    font-size: .9rem;
+    gap: var(--Len-Espacio-1);
+    justify-content: space-between;
+    margin-bottom: .3rem;
+}
+
+.LenBarras-Etiqueta {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.LenBarras-Valor {
+    color: var(--Len-Texto-Suave);
+    font-feature-settings: "tnum" 1;
+    white-space: nowrap;
+}
+
+.LenBarras-Pista {
+    background-color: var(--Len-Superficie-Alterna);
+    border-radius: var(--Len-Radio-Pill);
+    height: .6rem;
+    overflow: hidden;
+}
+
+.LenBarras-Relleno {
+    background-color: var(--Len-Coral);
+    border-radius: inherit;
+    height: 100%;
+}
+
+.LenBarras-Relleno--0 { width: 0%; }
+.LenBarras-Relleno--5 { width: 5%; }
+.LenBarras-Relleno--10 { width: 10%; }
+.LenBarras-Relleno--15 { width: 15%; }
+.LenBarras-Relleno--20 { width: 20%; }
+.LenBarras-Relleno--25 { width: 25%; }
+.LenBarras-Relleno--30 { width: 30%; }
+.LenBarras-Relleno--35 { width: 35%; }
+.LenBarras-Relleno--40 { width: 40%; }
+.LenBarras-Relleno--45 { width: 45%; }
+.LenBarras-Relleno--50 { width: 50%; }
+.LenBarras-Relleno--55 { width: 55%; }
+.LenBarras-Relleno--60 { width: 60%; }
+.LenBarras-Relleno--65 { width: 65%; }
+.LenBarras-Relleno--70 { width: 70%; }
+.LenBarras-Relleno--75 { width: 75%; }
+.LenBarras-Relleno--80 { width: 80%; }
+.LenBarras-Relleno--85 { width: 85%; }
+.LenBarras-Relleno--90 { width: 90%; }
+.LenBarras-Relleno--95 { width: 95%; }
+.LenBarras-Relleno--100 { width: 100%; }
+
+/* Dona de pedidos por estado. Es un circulo de circunferencia 100: el largo y
+   el desfase de cada pedazo los calcula el modelo */
+.LenDona {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--Len-Espacio-3);
+}
+
+.LenDona-Figura {
+    flex-shrink: 0;
+    position: relative;
+    width: 11rem;
+}
+
+.LenDona-Grafico {
+    display: block;
+    height: auto;
+    width: 100%;
+}
+
+.LenDona-Fondo {
+    stroke: var(--Len-Superficie-Alterna);
+}
+
+.LenDona-Centro {
+    align-items: center;
+    display: flex;
+    flex-direction: column;
+    inset: 0;
+    justify-content: center;
+    position: absolute;
+}
+
+.LenDona-Total {
+    font-feature-settings: "tnum" 1;
+    font-size: 1.6rem;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.LenDona-Rotulo {
+    color: var(--Len-Texto-Suave);
+    font-size: .8rem;
+}
+
+.LenDona-Leyenda {
+    display: flex;
+    flex: 1 1 10rem;
+    flex-direction: column;
+    gap: .5rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.LenDona-Elemento {
+    align-items: center;
+    display: flex;
+    font-size: .9rem;
+    gap: .5rem;
+}
+
+.LenDona-Nombre {
+    flex: 1 1 auto;
+}
+
+.LenDona-Cantidad {
+    font-feature-settings: "tnum" 1;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.LenDona-Muestra {
+    border: 0;
+    border-radius: var(--Len-Radio-Pequeno);
+    flex-shrink: 0;
+    height: .75rem;
+    width: .75rem;
+}
+
+/* Un color por estado, distinto del de los badges: alli Pagado y Entregado
+   comparten verde, y en la dona no se distinguirian. Estos cuatro se probaron
+   para daltonismo; el lila tiene poco contraste y por eso la leyenda lleva
+   siempre el nombre y la cantidad */
+.LenDona-Segmento.estado-pedido-pagado { stroke: var(--Len-Lila); }
+.LenDona-Segmento.estado-pedido-preparacion { stroke: var(--Len-Aviso); }
+.LenDona-Segmento.estado-pedido-entregado { stroke: var(--Len-Tinta); }
+.LenDona-Segmento.estado-pedido-cancelado { stroke: var(--Len-Frambuesa); }
+
+.LenDona-Muestra.estado-pedido-pagado { background-color: var(--Len-Lila); }
+.LenDona-Muestra.estado-pedido-preparacion { background-color: var(--Len-Aviso); }
+.LenDona-Muestra.estado-pedido-entregado { background-color: var(--Len-Tinta); }
+.LenDona-Muestra.estado-pedido-cancelado { background-color: var(--Len-Frambuesa); }

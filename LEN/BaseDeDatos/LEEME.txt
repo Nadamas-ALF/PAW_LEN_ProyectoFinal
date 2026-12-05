@@ -61,7 +61,7 @@ a mano. Dos salidas:
 Se corren en este orden. Los cuatro se pueden correr las veces que haga
 falta: correrlos dos veces seguidas no falla ni duplica nada.
 
-    01_esquema.sql             obligatorio. Crea BD_LEN y sus 23 tablas
+    01_esquema.sql             obligatorio. Crea BD_LEN y sus 24 tablas
     02_catalogos.sql           obligatorio. Roles, estados, 7 provincias,
                                84 cantones, 494 distritos, 4 metodos de pago
     03_procedimientos.sql      obligatorio. Los 68 procedimientos
@@ -120,7 +120,7 @@ Como saber que salio bien
 
     Y la del 04, si se corrio:
 
-      04_pruebas_integridad.sql: las 24 pruebas dieron el resultado esperado.
+      04_pruebas_integridad.sql: las 25 pruebas dieron el resultado esperado.
 
     Y la del 05, si se corrio:
 

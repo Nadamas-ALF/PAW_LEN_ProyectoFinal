@@ -48,7 +48,8 @@ public class UsuarioServicio : IUsuarioServicio
         // Aca se asigna primero y se envia despues, al reves que en la recuperacion: el
         // administrador conoce la temporal y puede dictarla si el correo no sale (DEC-L-03)
         await _repositorio.AsignarContrasenaTemporal(
-            idAdministrador, idUsuario, _hasher.HashPassword(string.Empty, temporal), vigencia);
+            idAdministrador, idUsuario, _hasher.HashPassword(string.Empty, temporal), vigencia,
+            conservarActual: false);
 
         var enviado = true;
         try

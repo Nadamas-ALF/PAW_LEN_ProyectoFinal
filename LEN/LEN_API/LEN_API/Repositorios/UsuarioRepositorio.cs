@@ -44,14 +44,15 @@ public class UsuarioRepositorio : IUsuarioRepositorio
             .FirstOrDefaultAsync(u => u.IdUsuario == idUsuario);
     }
 
-    public async Task AsignarContrasenaTemporal(int idUsuarioAccion, int idUsuario, string contrasenaHash, DateTime vigencia)
+    public async Task AsignarContrasenaTemporal(int idUsuarioAccion, int idUsuario, string contrasenaHash, DateTime vigencia, bool conservarActual)
     {
         await _contexto.Database.ExecuteSqlAsync($@"
             EXEC dbo.SP_Usuario_AsignarContrasenaTemporal
                 @IdUsuarioAccion = {idUsuarioAccion},
                 @IdUsuario = {idUsuario},
                 @ContrasenaHash = {contrasenaHash},
-                @Vigencia = {vigencia}");
+                @Vigencia = {vigencia},
+                @ConservarActual = {conservarActual}");
     }
 
     public async Task RestablecerContrasena(int idUsuarioAccion, int idUsuario, string contrasenaHash)

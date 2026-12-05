@@ -397,14 +397,18 @@ BEGIN
 END;
 GO
 
-/* Contrasena temporal para el flujo de "olvide mi contrasena". El hash
-   y la vigencia los calcula la aplicacion.
+/* Contrasena temporal. El hash y la vigencia los calcula la aplicacion.
+   @ConservarActual = 1 es la recuperacion por autoservicio: la temporal
+   queda aparte y la contrasena de siempre sigue sirviendo, porque la
+   puede pedir cualquiera que sepa el correo. Con 0, la del administrador,
+   la temporal reemplaza a la vieja.
    La bitacora registra que se genero, nunca el hash (RD-15). */
 CREATE OR ALTER PROCEDURE dbo.SP_Usuario_AsignarContrasenaTemporal
     @IdUsuarioAccion INT,
     @IdUsuario       INT,
     @ContrasenaHash  NVARCHAR(255),
-    @Vigencia        DATETIME2(0)
+    @Vigencia        DATETIME2(0),
+    @ConservarActual BIT = 0
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -420,14 +424,17 @@ BEGIN
         BEGIN TRANSACTION;
 
         UPDATE dbo.TB_USUARIO
-        SET ContrasenaHash             = @ContrasenaHash,
+        SET ContrasenaHash             = CASE WHEN ISNULL(@ConservarActual, 0) = 1
+                                              THEN ContrasenaHash ELSE @ContrasenaHash END,
+            ContrasenaTemporalHash     = @ContrasenaHash,
             TieneContrasenaTemporal    = 1,
             VigenciaContrasenaTemporal = @Vigencia
         WHERE IdUsuario = @IdUsuario;
 
         INSERT INTO dbo.TB_BITACORA (IdUsuario, Entidad, IdRegistro, Accion, ValorNuevo)
         VALUES (@IdUsuarioAccion, N'TB_USUARIO', @IdUsuario, N'Contrasena temporal generada',
-                NULLIF((SELECT @Vigencia AS VigenciaContrasenaTemporal
+                NULLIF((SELECT @Vigencia AS VigenciaContrasenaTemporal,
+                               ISNULL(@ConservarActual, 0) AS ConservaContrasenaActual
                         FOR JSON PATH, WITHOUT_ARRAY_WRAPPER), N''));
 
         COMMIT TRANSACTION;
@@ -460,7 +467,8 @@ BEGIN
         UPDATE dbo.TB_USUARIO
         SET ContrasenaHash             = @ContrasenaHash,
             TieneContrasenaTemporal    = 0,
-            VigenciaContrasenaTemporal = NULL
+            VigenciaContrasenaTemporal = NULL,
+            ContrasenaTemporalHash     = NULL
         WHERE IdUsuario = @IdUsuario;
 
         INSERT INTO dbo.TB_BITACORA (IdUsuario, Entidad, IdRegistro, Accion)
@@ -3090,11 +3098,17 @@ BEGIN
 END;
 GO
 
-/* Tarjetas del tablero */
+/* Tarjetas del tablero, con el mes en curso y el anterior completo para
+   compararlos. Pedidos del mes cuenta lo mismo que las ventas. Clientes
+   nuevos cuenta todos los registrados, sigan activos o no */
 CREATE OR ALTER PROCEDURE dbo.SP_Tablero_ConsultarResumen
 AS
 BEGIN
     SET NOCOUNT ON;
+
+    DECLARE @InicioActual    DATE = DATEFROMPARTS(YEAR(SYSDATETIME()), MONTH(SYSDATETIME()), 1);
+    DECLARE @InicioAnterior  DATE = DATEADD(MONTH, -1, @InicioActual);
+    DECLARE @InicioSiguiente DATE = DATEADD(MONTH, 1, @InicioActual);
 
     SELECT
         CAST(ISNULL((SELECT SUM(Total) FROM dbo.TB_PEDIDO
@@ -3109,13 +3123,39 @@ BEGIN
 
         (SELECT COUNT(*) FROM dbo.TB_PRODUCTO WHERE Activo = 1 AND Stock = 0) AS TotalProductosAgotados,
 
-        (SELECT COUNT(*) FROM dbo.TB_PRODUCTO WHERE Activo = 1) AS TotalProductosActivos;
+        (SELECT COUNT(*) FROM dbo.TB_PRODUCTO WHERE Activo = 1) AS TotalProductosActivos,
+
+        CAST(ISNULL((SELECT SUM(Total) FROM dbo.TB_PEDIDO
+                     WHERE IdEstadoPedido IN (1, 2, 3)
+                       AND FechaPedido >= @InicioActual AND FechaPedido < @InicioSiguiente), 0)
+             AS DECIMAL(18,2)) AS VentasMesActual,
+
+        CAST(ISNULL((SELECT SUM(Total) FROM dbo.TB_PEDIDO
+                     WHERE IdEstadoPedido IN (1, 2, 3)
+                       AND FechaPedido >= @InicioAnterior AND FechaPedido < @InicioActual), 0)
+             AS DECIMAL(18,2)) AS VentasMesAnterior,
+
+        (SELECT COUNT(*) FROM dbo.TB_PEDIDO
+         WHERE IdEstadoPedido IN (1, 2, 3)
+           AND FechaPedido >= @InicioActual AND FechaPedido < @InicioSiguiente) AS PedidosMesActual,
+
+        (SELECT COUNT(*) FROM dbo.TB_PEDIDO
+         WHERE IdEstadoPedido IN (1, 2, 3)
+           AND FechaPedido >= @InicioAnterior AND FechaPedido < @InicioActual) AS PedidosMesAnterior,
+
+        (SELECT COUNT(*) FROM dbo.TB_USUARIO
+         WHERE IdRol = 2
+           AND FechaRegistro >= @InicioActual AND FechaRegistro < @InicioSiguiente) AS ClientesNuevosMesActual,
+
+        (SELECT COUNT(*) FROM dbo.TB_USUARIO
+         WHERE IdRol = 2
+           AND FechaRegistro >= @InicioAnterior AND FechaRegistro < @InicioActual) AS ClientesNuevosMesAnterior;
 END;
 GO
 
-/* Grafico de ventas del anio. Devuelve los doce meses siempre, con cero
-   donde no hubo ventas: si se devolvieran solo los meses con datos, el
-   grafico saldria con el eje incompleto. */
+/* Series por mes del anio: ventas, pedidos y clientes registrados. Devuelve
+   los doce meses siempre, con cero donde no hubo nada: si se devolvieran
+   solo los meses con datos, el grafico saldria con el eje incompleto. */
 CREATE OR ALTER PROCEDURE dbo.SP_Tablero_ConsultarVentasMensuales
     @Anio INT
 AS
@@ -3142,19 +3182,32 @@ BEGIN
         WHERE YEAR(PE.FechaPedido) = @Anio
           AND PE.IdEstadoPedido IN (1, 2, 3)
         GROUP BY MONTH(PE.FechaPedido)
+    ),
+    Clientes AS
+    (
+        SELECT
+            MONTH(U.FechaRegistro) AS NumeroMes,
+            COUNT(*) AS CantidadClientes
+        FROM dbo.TB_USUARIO AS U
+        WHERE YEAR(U.FechaRegistro) = @Anio
+          AND U.IdRol = 2
+        GROUP BY MONTH(U.FechaRegistro)
     )
     SELECT
         M.NumeroMes,
         M.NombreMes,
         CAST(ISNULL(V.TotalVentas, 0) AS DECIMAL(18,2)) AS TotalVentas,
-        ISNULL(V.CantidadPedidos, 0) AS CantidadPedidos
+        ISNULL(V.CantidadPedidos, 0) AS CantidadPedidos,
+        ISNULL(C.CantidadClientes, 0) AS CantidadClientes
     FROM Meses AS M
-    LEFT JOIN Ventas AS V ON V.NumeroMes = M.NumeroMes
+    LEFT JOIN Ventas   AS V ON V.NumeroMes = M.NumeroMes
+    LEFT JOIN Clientes AS C ON C.NumeroMes = M.NumeroMes
     ORDER BY M.NumeroMes;
 END;
 GO
 
-/* Ultimos movimientos para la lista de actividad del tablero */
+/* Ultimos movimientos para la lista de actividad del tablero. El monto va
+   como numero y la frase la arma la pantalla: aqui no hay formato de miles */
 CREATE OR ALTER PROCEDURE dbo.SP_Tablero_ConsultarActividadReciente
     @Cantidad INT = 5
 AS
@@ -3166,8 +3219,8 @@ BEGIN
     SELECT TOP (@Cantidad)
         PE.IdPedido,
         CONCAT(N'Pedido #', PE.IdPedido) AS Titulo,
-        CONCAT(U.Nombre, N' ', U.Apellido, N' realizó un pedido por ₡',
-               CONVERT(NVARCHAR(30), CAST(PE.Total AS DECIMAL(18,2)))) AS Descripcion,
+        CONCAT(U.Nombre, N' ', U.Apellido) AS NombreCliente,
+        CAST(PE.Total AS DECIMAL(18,2)) AS Total,
         PE.FechaPedido AS Fecha,
         EP.Nombre   AS Tipo,
         EP.ClaseCss AS ClaseCssEstado
@@ -3175,6 +3228,58 @@ BEGIN
     INNER JOIN dbo.TB_USUARIO       AS U  ON U.IdUsuario       = PE.IdUsuario
     INNER JOIN dbo.TB_ESTADO_PEDIDO AS EP ON EP.IdEstadoPedido = PE.IdEstadoPedido
     ORDER BY PE.FechaPedido DESC, PE.IdPedido DESC;
+END;
+GO
+
+/* Dona por estado. Salen los cuatro siempre, incluido Cancelado, con cero
+   donde no hubo pedidos ese anio */
+CREATE OR ALTER PROCEDURE dbo.SP_Tablero_ConsultarPedidosPorEstado
+    @Anio INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF @Anio IS NULL SET @Anio = YEAR(SYSDATETIME());
+
+    SELECT
+        EP.IdEstadoPedido,
+        EP.Nombre   AS NombreEstado,
+        EP.ClaseCss AS ClaseCssEstado,
+        COUNT(PE.IdPedido) AS CantidadPedidos
+    FROM dbo.TB_ESTADO_PEDIDO AS EP
+    LEFT JOIN dbo.TB_PEDIDO AS PE
+           ON PE.IdEstadoPedido = EP.IdEstadoPedido
+          AND PE.FechaPedido >= DATEFROMPARTS(@Anio, 1, 1)
+          AND PE.FechaPedido <  DATEFROMPARTS(@Anio + 1, 1, 1)
+    GROUP BY EP.IdEstadoPedido, EP.Nombre, EP.ClaseCss, EP.Orden
+    ORDER BY EP.Orden;
+END;
+GO
+
+/* Solo salen las categorias que vendieron algo en el anio. El total es el
+   de las lineas, sin el costo de envio */
+CREATE OR ALTER PROCEDURE dbo.SP_Tablero_ConsultarVentasPorCategoria
+    @Anio INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF @Anio IS NULL SET @Anio = YEAR(SYSDATETIME());
+
+    SELECT
+        C.IdCategoria,
+        C.Nombre AS NombreCategoria,
+        SUM(DP.Cantidad) AS UnidadesVendidas,
+        CAST(SUM(DP.SubtotalLinea) AS DECIMAL(18,2)) AS TotalVendido
+    FROM dbo.TB_DETALLE_PEDIDO AS DP
+    INNER JOIN dbo.TB_PEDIDO    AS PE ON PE.IdPedido    = DP.IdPedido
+    INNER JOIN dbo.TB_PRODUCTO  AS P  ON P.IdProducto   = DP.IdProducto
+    INNER JOIN dbo.TB_CATEGORIA AS C  ON C.IdCategoria  = P.IdCategoria
+    WHERE PE.IdEstadoPedido IN (1, 2, 3)
+      AND PE.FechaPedido >= DATEFROMPARTS(@Anio, 1, 1)
+      AND PE.FechaPedido <  DATEFROMPARTS(@Anio + 1, 1, 1)
+    GROUP BY C.IdCategoria, C.Nombre
+    ORDER BY TotalVendido DESC, C.Nombre;
 END;
 GO
 

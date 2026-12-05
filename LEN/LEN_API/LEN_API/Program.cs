@@ -7,7 +7,9 @@ using LEN_API.Servicios;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.Mvc;
+using System.Globalization;
 using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -42,6 +44,17 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             NameClaimType = "Correo",
             RoleClaimType = "NombreRol"
         };
+
+        // La firma sola no alcanza: un token cerrado antes de vencer tiene que dejar de servir
+        opciones.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async contexto =>
+            {
+                var sesiones = contexto.HttpContext.RequestServices.GetRequiredService<ISesionServicio>();
+                if (!await sesiones.EstaVigente(contexto.Principal!))
+                    contexto.Fail("La sesion fue cerrada.");
+            }
+        };
     });
 
 // acceso denegado por defecto: lo publico se marca a mano con [AllowAnonymous]
@@ -55,7 +68,10 @@ var politicaNormal = new AuthorizationPolicyBuilder()
 builder.Services.AddAuthorizationBuilder()
     .SetDefaultPolicy(politicaNormal)
     .SetFallbackPolicy(politicaNormal)
-    .AddPolicy("CualquierSesion", politica => politica.RequireAuthenticatedUser());
+    .AddPolicy(ManejadorContrasenaTemporal.PoliticaCualquierSesion, politica => politica.RequireAuthenticatedUser());
+
+// La politica por defecto no llega a un [Authorize(Roles = ...)]: este manejador si (ERR-11)
+builder.Services.AddSingleton<IAuthorizationHandler, ManejadorContrasenaTemporal>();
 
 builder.Services.Configure<OpcionesCorreo>(builder.Configuration.GetSection("Correo"));
 builder.Services.Configure<OpcionesContrasenaTemporal>(builder.Configuration.GetSection("ContrasenaTemporal"));
@@ -66,6 +82,13 @@ builder.Services.AddSingleton<IEmisorToken, EmisorToken>();
 builder.Services.AddScoped<IUsuarioRepositorio, UsuarioRepositorio>();
 builder.Services.AddScoped<IAccesoServicio, AccesoServicio>();
 builder.Services.AddScoped<IUsuarioServicio, UsuarioServicio>();
+
+builder.Services.AddScoped<ISesionRepositorio, SesionRepositorio>();
+builder.Services.AddScoped<ISesionServicio, SesionServicio>();
+
+// La recuperacion responde enseguida y se atiende en segundo plano (ERR-05)
+builder.Services.AddSingleton<ColaRecuperacion>();
+builder.Services.AddHostedService<ProcesadorRecuperacion>();
 
 builder.Services.AddScoped<IDireccionRepositorio, DireccionRepositorio>();
 builder.Services.AddScoped<IDireccionServicio, DireccionServicio>();
@@ -87,6 +110,12 @@ builder.Services.AddScoped<IFavoritoServicio, FavoritoServicio>();
 // Pedidos (BT-10): controlador API -> servicio -> repositorio -> SQL Server.
 builder.Services.AddScoped<IPedidoRepositorio, PedidoRepositorio>();
 builder.Services.AddScoped<IPedidoServicio, PedidoServicio>();
+
+// Tablero y reportes (BT-13).
+builder.Services.AddScoped<ITableroRepositorio, TableroRepositorio>();
+builder.Services.AddScoped<ITableroServicio, TableroServicio>();
+builder.Services.AddScoped<IReporteRepositorio, ReporteRepositorio>();
+builder.Services.AddScoped<IReporteServicio, ReporteServicio>();
 
 builder.Services.AddControllers()
     .ConfigureApiBehaviorOptions(opciones =>
@@ -112,6 +141,17 @@ if (!app.Environment.IsDevelopment()
 {
     throw new InvalidOperationException("Falta configurar la seccion Correo. Ver CONTRATO_API.md, seccion 5.");
 }
+
+// La cultura de la maquina no decide como se leen los numeros. En una con es-CR,
+// [Range(typeof(decimal), "0", "99999999.99")] no podia leer su propio limite y
+// todo PUT de producto daba 500. Sin proveedores, nadie la cambia por peticion
+app.UseRequestLocalization(new RequestLocalizationOptions
+{
+    DefaultRequestCulture = new RequestCulture(CultureInfo.InvariantCulture),
+    SupportedCultures = [CultureInfo.InvariantCulture],
+    SupportedUICultures = [CultureInfo.InvariantCulture],
+    RequestCultureProviders = [],
+});
 
 app.UseMiddleware<MiddlewareErrores>();
 

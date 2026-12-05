@@ -378,10 +378,21 @@ BEGIN
     SET @Fallos += 1;
 END;
 
+BEGIN TRY
+    UPDATE dbo.TB_USUARIO
+    SET TieneContrasenaTemporal = 1, VigenciaContrasenaTemporal = SYSDATETIME(), ContrasenaTemporalHash = NULL
+    WHERE IdUsuario = @IdUsuario;
+    PRINT N'MAL  25 Acepto contrasena temporal sin su hash';
+    SET @Fallos += 1;
+END TRY
+BEGIN CATCH
+    PRINT CONCAT(N'BIEN 25 Contrasena temporal sin su hash rechazada (', ERROR_NUMBER(), N')');
+END CATCH;
+
 PRINT N'';
 PRINT N'============================================================';
 IF @Fallos = 0
-    PRINT N'04_pruebas_integridad.sql: las 24 pruebas dieron el resultado esperado.';
+    PRINT N'04_pruebas_integridad.sql: las 25 pruebas dieron el resultado esperado.';
 ELSE
     PRINT CONCAT(N'04_pruebas_integridad.sql: ATENCION, ', @Fallos, N' prueba(s) NO dieron el resultado esperado.');
 PRINT N'============================================================';

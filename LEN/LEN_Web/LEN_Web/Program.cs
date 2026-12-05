@@ -1,6 +1,8 @@
 using LEN_Web.Utilidades;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Localization;
+using System.Globalization;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -47,6 +49,17 @@ if (!app.Environment.IsDevelopment())
     // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
+
+// El navegador manda los decimales con punto (9800.00) sin importar el idioma. Con la
+// cultura de una maquina es-CR el enlace de modelo los leia como invalidos y el precio
+// llegaba vacio. Las vistas que necesitan es-CR para fechas ya la crean a mano
+app.UseRequestLocalization(new RequestLocalizationOptions
+{
+    DefaultRequestCulture = new RequestCulture(CultureInfo.InvariantCulture),
+    SupportedCultures = [CultureInfo.InvariantCulture],
+    SupportedUICultures = [CultureInfo.InvariantCulture],
+    RequestCultureProviders = [],
+});
 
 app.UseStatusCodePagesWithReExecute("/Home/Estado/{0}");
 

@@ -2,10 +2,16 @@
 Bloque vacio. Toda lista necesita uno y sale en trece pantallas
 El texto cambia segun haya filtros o no: no se encontraron resultados no es lo mismo
 que todavia no hay nada. El boton es opcional y hacen falta texto y url para que salga
+La caja abierta es solo adorno: el mensaje lo dan el titulo y el texto
 *@
 @model VacioViewModel
 
-<div class="LenVacio @Model.Clases">
+<div class="LenVacio LenVacio--Ilustrado @Model.Clases">
+    <svg class="LenVacio-Ilustracion" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+        <path d="M12 28v22l20 9 20-9V28M32 37v22" />
+        <path d="M12 28l20-9 20 9-20 9zM12 28l-8 9 20 9 8-9 8 9 20-9-8-9" />
+        <path d="M32 5v7M20 8l3 6M44 8l-3 6" />
+    </svg>
     <p class="LenVacio-Titulo">@Html.Raw(Model.Titulo)</p>
     <p class="LenVacio-Texto">@Html.Raw(Model.Texto)</p>
     @if (!string.IsNullOrEmpty(Model.TextoBoton) && !string.IsNullOrEmpty(Model.UrlBoton))

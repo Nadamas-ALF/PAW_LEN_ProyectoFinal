@@ -44,6 +44,39 @@ namespace LEN_Web.Models
 
         // El de agotados va en rojo: no es decoracion, avisa que hay que actuar
         public bool Atencion { get; set; }
+
+        // Solo el tablero: lo mismo que Atencion pero en color de advertencia
+        public bool Aviso { get; set; }
+
+        // Comparacion con el mes anterior, solo en el tablero. Sin texto no se
+        // pinta. El texto lleva la direccion en palabras: el color y la flecha
+        // la repiten, no la reemplazan
+        public string? TextoTendencia { get; set; }
+
+        public TendenciaIndicador Tendencia { get; set; }
+    }
+
+    public class BarraGrafico
+    {
+        // Se escapa al pintarse: puede traer el nombre de un producto
+        public string Etiqueta { get; set; } = string.Empty;
+
+        // Texto ya formateado, se pinta con Html.Raw. Nada que venga del usuario
+        public string Valor { get; set; } = string.Empty;
+
+        // En pasos de 5, sale de Grafico.Porcentaje
+        public int Porcentaje { get; set; }
+    }
+
+    // Barras del tablero: verticales por mes, horizontales para un top
+    public class GraficoBarrasViewModel
+    {
+        // Va al lector de pantalla como titulo de la tabla oculta. Con Html.Raw
+        public string Descripcion { get; set; } = string.Empty;
+
+        public bool Horizontal { get; set; }
+
+        public List<BarraGrafico> Barras { get; set; } = new();
     }
 
     public class AccionEncabezado

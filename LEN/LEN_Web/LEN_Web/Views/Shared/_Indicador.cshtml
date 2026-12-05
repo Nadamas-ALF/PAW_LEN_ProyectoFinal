@@ -3,11 +3,12 @@ Tarjeta de indicador del panel. Es la pieza mas repetida: 16 copias entre Tabler
 Pagos, Usuarios y Reportes
 La columna la pone la vista, la parcial solo arma el article
 El pie se vuelve enlace cuando trae url. Atencion lo pinta en rojo y no es
-decoracion: avisa que hay algo que revisar
+decoracion: avisa que hay algo que revisar. Aviso es lo mismo en advertencia
+La tendencia contra el mes anterior solo la usa el tablero
 *@
 @model IndicadorViewModel
 
-<article class="LenIndicador @(Model.Atencion ? "LenIndicador--Atencion" : null)">
+<article class="LenIndicador @(Model.Atencion ? "LenIndicador--Atencion" : null) @(Model.Aviso ? "LenIndicador--Aviso" : null)">
 
     @* Con icono el rotulo va dentro del encabezado para que queden en la misma
        linea. Sin icono no hace falta el envoltorio, y asi son los de Pagos *@
@@ -24,6 +25,21 @@ decoracion: avisa que hay algo que revisar
     }
 
     <span class="LenIndicador-Valor">@Html.Raw(Model.Valor)</span>
+
+    @if (Model.TextoTendencia is not null)
+    {
+        var icono = Model.Tendencia switch
+        {
+            TendenciaIndicador.Sube => "caret-up-fill",
+            TendenciaIndicador.Baja => "caret-down-fill",
+            _ => "dash"
+        };
+
+        <span class="LenIndicador-Tendencia LenIndicador-Tendencia--@Model.Tendencia">
+            <i class="bi bi-@icono" aria-hidden="true"></i>
+            @Html.Raw(Model.TextoTendencia)
+        </span>
+    }
 
     @if (!string.IsNullOrEmpty(Model.Pie))
     {
