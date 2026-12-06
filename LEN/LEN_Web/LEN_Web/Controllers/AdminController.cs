@@ -350,14 +350,90 @@ namespace LEN_Web.Controllers
             return View(resultado.Datos);
         }
 
-        public IActionResult Pagos(
+        // BT-12. HU-PAG-001. Consulta administrativa de pagos.
+        private const int PagosAdminPorPagina = 10;
+
+        public async Task<IActionResult> Pagos(
             string? busqueda,
             int? idEstadoPago,
             string? fechaInicio,
             string? fechaFin,
             int pagina = 1)
         {
-            return View(DatosEjemplo.Pagos(busqueda, idEstadoPago, fechaInicio, fechaFin, pagina));
+            if (pagina < 1) pagina = 1;
+
+            var modelo = new ListadoPagosViewModel
+            {
+                Busqueda = busqueda,
+                IdEstadoPago = idEstadoPago,
+                FechaInicio = fechaInicio,
+                FechaFin = fechaFin,
+                PaginaActual = pagina
+            };
+
+            var parametros = new List<string>
+            {
+                $"pagina={pagina}",
+                $"tamanoPagina={PagosAdminPorPagina}"
+            };
+
+            if (!string.IsNullOrWhiteSpace(busqueda))
+                parametros.Add($"busqueda={Uri.EscapeDataString(busqueda.Trim())}");
+
+            if (idEstadoPago.HasValue)
+                parametros.Add($"idEstadoPago={idEstadoPago.Value}");
+
+            if (EsFecha(fechaInicio))
+                parametros.Add($"fechaInicio={fechaInicio}");
+
+            if (EsFecha(fechaFin))
+                parametros.Add($"fechaFin={fechaFin}");
+
+            var resultadoPagos = await _api.Obtener<List<PagoAdmin>>(
+                $"pagos?{string.Join("&", parametros)}");
+
+            if (resultadoPagos.Tipo == TipoResultadoApi.Invalido)
+            {
+                TempData["MensajeError"] = resultadoPagos.MensajeHtml;
+                return View(modelo);
+            }
+
+            if (resultadoPagos.Tipo == TipoResultadoApi.SinPermiso)
+                return await this.SinPermiso(resultadoPagos);
+
+            if (!resultadoPagos.EsExito || resultadoPagos.Datos is null)
+                return this.PaginaError(resultadoPagos);
+
+            var resultadoResumen =
+                await _api.Obtener<PagoResumenAdmin>("pagos/resumen");
+
+            if (resultadoResumen.Tipo == TipoResultadoApi.SinPermiso)
+                return await this.SinPermiso(resultadoResumen);
+
+            if (!resultadoResumen.EsExito || resultadoResumen.Datos is null)
+                return this.PaginaError(resultadoResumen);
+
+            var pagos = resultadoPagos.Datos;
+            var resumen = resultadoResumen.Datos;
+
+            int totalFilas = pagos.FirstOrDefault()?.TotalFilas ?? 0;
+
+            modelo.Pagos = pagos;
+            modelo.TotalPagos = resumen.TotalPagos;
+            modelo.TotalRecaudado = resumen.TotalRecaudado;
+            modelo.PagosHoy = resumen.PagosHoy;
+            modelo.RecaudadoHoy = resumen.RecaudadoHoy;
+            modelo.PagosAnulados = resumen.PagosAnulados;
+
+            modelo.TotalPaginas = Math.Max(
+                1,
+                (int)Math.Ceiling(totalFilas / (double)PagosAdminPorPagina));
+
+            if (pagos.Count == 0 && pagina > 1)
+                return RedirectToAction(nameof(Pagos),
+                    new { busqueda, idEstadoPago, fechaInicio, fechaFin });
+
+            return View(modelo);
         }
 
         public IActionResult Facturas(string? busqueda, string? fechaInicio, string? fechaFin, int pagina = 1)

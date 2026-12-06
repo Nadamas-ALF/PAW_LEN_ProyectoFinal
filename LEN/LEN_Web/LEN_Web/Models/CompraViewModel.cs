@@ -23,8 +23,16 @@ namespace LEN_Web.Models
 
         public decimal SubtotalLinea => PrecioUnitario * Cantidad;
 
-        // Una linea deja de poderse comprar cuando se pidio mas de lo que queda
-        public bool Disponible => Cantidad <= StockDisponible;
+        // El API puede indicar si el producto está disponible,
+        // considerando tanto su estado como las existencias.
+        // Si no se recibe ese valor, se calcula usando el stock.
+        private bool? _disponible;
+
+        public bool Disponible
+        {
+            get => _disponible ?? (Cantidad <= StockDisponible);
+            set => _disponible = value;
+        }
 
         // Una pieza unica nunca admite mas de una
         public int MaximoCantidad => EsPiezaUnica ? 1 : StockDisponible;

@@ -19,10 +19,24 @@ namespace LEN_Web.Controllers
             _api = api;
         }
 
-        public IActionResult Carrito()
+
+        public async Task<IActionResult> Carrito()
         {
-            return View(DatosEjemplo.Carrito(_entorno));
+            var resultado = await _api.Obtener<List<LineaCarrito>>(
+                "carrito/mios");
+
+            if (resultado.Tipo == TipoResultadoApi.SinPermiso)
+                return await this.SinPermiso(resultado);
+
+            if (!resultado.EsExito || resultado.Datos is null)
+                return this.PaginaError(resultado);
+
+            return View(new CarritoViewModel
+            {
+                Lineas = resultado.Datos
+            });
         }
+
 
         public IActionResult Checkout()
         {
@@ -182,5 +196,124 @@ namespace LEN_Web.Controllers
                 }).ToList()
             });
         }
+
+
+        // ------------------------------------------------------------
+        // BT-08. Agregar producto al carrito
+        // ------------------------------------------------------------
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AgregarAlCarrito(
+            int idProducto,
+            int cantidad = 1)
+        {
+            if (idProducto < 1)
+            {
+                TempData["MensajeError"] = "El producto indicado no es válido.";
+                return RedirectToAction("Catalogo", "Publico");
+            }
+
+            var resultado = await _api.Enviar<ResultadoCarritoApi>(
+                HttpMethod.Post,
+                "carrito/productos",
+                new { IdProducto = idProducto, Cantidad = cantidad });
+
+            if (resultado.Tipo == TipoResultadoApi.Invalido)
+            {
+                TempData["MensajeError"] =
+                    resultado.MensajeHtml ?? "No fue posible agregar el producto.";
+                return RedirectToAction("Catalogo", "Publico");
+            }
+
+            if (resultado.Tipo == TipoResultadoApi.SinPermiso)
+                return await this.SinPermiso(resultado);
+
+            if (!resultado.EsExito)
+                return this.PaginaError(resultado);
+
+            TempData["MensajeExito"] =
+                resultado.Datos?.Mensaje ?? "Producto agregado al carrito.";
+
+            return RedirectToAction(nameof(Carrito));
+        }
+
+        // ------------------------------------------------------------
+        // BT-08. Actualizar cantidad
+        // ------------------------------------------------------------
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ActualizarCantidadCarrito(
+            int idProducto,
+            int cantidad)
+        {
+            if (idProducto < 1)
+            {
+                TempData["MensajeError"] = "El producto indicado no es válido.";
+                return RedirectToAction(nameof(Carrito));
+            }
+
+            var resultado = await _api.Enviar<ResultadoCarritoApi>(
+                HttpMethod.Put,
+                "carrito/productos",
+                new { IdProducto = idProducto, Cantidad = cantidad });
+
+            if (resultado.Tipo == TipoResultadoApi.Invalido)
+            {
+                TempData["MensajeError"] =
+                    resultado.MensajeHtml ?? "No fue posible actualizar la cantidad.";
+                return RedirectToAction(nameof(Carrito));
+            }
+
+            if (resultado.Tipo == TipoResultadoApi.SinPermiso)
+                return await this.SinPermiso(resultado);
+
+            if (!resultado.EsExito)
+                return this.PaginaError(resultado);
+
+            TempData["MensajeExito"] =
+                resultado.Datos?.Mensaje ?? "Carrito actualizado correctamente.";
+
+            return RedirectToAction(nameof(Carrito));
+        }
+
+        // ------------------------------------------------------------
+        // BT-08. Eliminar producto
+        // ------------------------------------------------------------
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> EliminarDelCarrito(int idProducto)
+        {
+            if (idProducto < 1)
+            {
+                TempData["MensajeError"] = "El producto indicado no es válido.";
+                return RedirectToAction(nameof(Carrito));
+            }
+
+            var resultado = await _api.Enviar<ResultadoCarritoApi>(
+                HttpMethod.Delete,
+                $"carrito/productos/{idProducto}");
+
+            if (resultado.Tipo == TipoResultadoApi.Invalido)
+            {
+                TempData["MensajeError"] =
+                    resultado.MensajeHtml ?? "No fue posible eliminar el producto.";
+                return RedirectToAction(nameof(Carrito));
+            }
+
+            if (resultado.Tipo == TipoResultadoApi.SinPermiso)
+                return await this.SinPermiso(resultado);
+
+            if (!resultado.EsExito)
+                return this.PaginaError(resultado);
+
+            TempData["MensajeExito"] =
+                resultado.Datos?.Mensaje ?? "Producto eliminado del carrito.";
+
+            return RedirectToAction(nameof(Carrito));
+        }
+
     }
 }

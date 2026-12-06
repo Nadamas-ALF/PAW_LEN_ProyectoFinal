@@ -58,18 +58,28 @@ El corazon y el Quitar son formularios POST porque cambian el favorito en la bas
 
         <span class="LenPrecio">@FormatoMoneda.Colones(Model.Precio)</span>
 
-        @if (Model.Variante == VarianteTarjeta.Portada)
+@if (Model.Variante == VarianteTarjeta.Portada)
+{
+    <div class="LenProducto-Acciones">
+        @if (Model.Disponible)
         {
-            <div class="LenProducto-Acciones">
-                @if (Model.Disponible)
-                {
-                    <button type="button" class="LenBoton LenBoton--Secundario LenBoton--Pequeno" data-idproducto="@Model.IdProducto">
-                        <i class="bi bi-bag-plus" aria-hidden="true"></i> Agregar
-                    </button>
-                }
-                <a class="LenBoton LenBoton--Texto LenBoton--Pequeno" href="@urlDetalle">Ver</a>
-            </div>
+            <form method="post"
+                  asp-controller="Cliente"
+                  asp-action="AgregarAlCarrito">
+                @Html.AntiForgeryToken()
+
+                <input type="hidden" name="idProducto" value="@Model.IdProducto">
+                <input type="hidden" name="cantidad" value="1">
+
+                <button type="submit" class="LenBoton LenBoton--Secundario LenBoton--Pequeno">
+                    <i class="bi bi-bag-plus" aria-hidden="true"></i> Agregar
+                </button>
+            </form>
         }
+
+        <a class="LenBoton LenBoton--Texto LenBoton--Pequeno" href="@urlDetalle">Ver</a>
+    </div>
+}
 
         @if (Model.Variante == VarianteTarjeta.Favoritos)
         {

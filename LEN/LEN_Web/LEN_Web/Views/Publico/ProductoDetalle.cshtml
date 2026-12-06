@@ -97,19 +97,34 @@ El boton de favoritos solo sale con la sesion abierta
         @* BT-06 / DEC-001: opcion 2. Se oculta el selector de variantes
            hasta que el carrito soporte IdVariante. No se cambia la BD. *@
 
-        @if (Model.Disponible)
-        {
-            <div class="d-flex flex-wrap align-items-end gap-3 mb-3">
-                <div>
-                    <label class="LenEtiqueta" for="Cantidad">Cantidad</label>
-                    <input type="number" class="LenCampo LenCampo--Corto" id="Cantidad"
-                           value="1" min="1" max="@Model.Stock">
-                </div>
-                <button type="button" class="LenBoton LenBoton--Principal" data-idproducto="@Model.IdProducto">
-                    Agregar al carrito
-                </button>
-            </div>
-        }
+@if (Model.Disponible)
+{
+    <form method="post"
+          asp-controller="Cliente"
+          asp-action="AgregarAlCarrito"
+          class="d-flex flex-wrap align-items-end gap-3 mb-3">
+
+        @Html.AntiForgeryToken()
+
+        <input type="hidden" name="idProducto" value="@Model.IdProducto">
+
+        <div>
+            <label class="LenEtiqueta" for="Cantidad">Cantidad</label>
+            <input type="number"
+                   class="LenCampo LenCampo--Corto"
+                   id="Cantidad"
+                   name="cantidad"
+                   value="1"
+                   min="1"
+                   max="@Model.Stock"
+                   required>
+        </div>
+
+        <button type="submit" class="LenBoton LenBoton--Principal">
+            Agregar al carrito
+        </button>
+    </form>
+}
         else
         {
             <div class="mb-3">
