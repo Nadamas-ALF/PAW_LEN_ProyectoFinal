@@ -10,7 +10,9 @@ public interface IProductoServicio
         int? idCategoria,
         bool soloActivos,
         int pagina,
-        int tamanoPagina);
+        int tamanoPagina,
+        bool soloPiezasUnicas,
+        bool soloConStock);
 
     Task<int> Registrar(int idUsuarioAccion, ProductoRegistrarDto datos);
 

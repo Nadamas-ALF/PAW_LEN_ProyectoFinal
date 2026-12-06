@@ -14,14 +14,19 @@
 
     /* Frambuesa oscura para botones y enlaces con texto */
     --Len-Accion: #B92E4A;
+    --Len-Accion-Hover: #9F243D;
     --Len-Exito: #556E1E;
     --Len-Aviso: #875F0D;
     --Len-Peligro: #8E2B22;
+    --Len-Peligro-Hover: #741F18;
+    --Len-Tinta-Hover: #454149;
 
-    /* Superficies */
+    /* Superficies. Apagada es la de campo deshabilitado y foto que falta */
     --Len-Fondo: #FAF9F6;
     --Len-Superficie: #FFFFFF;
     --Len-Superficie-Alterna: #F1F0EC;
+    --Len-Superficie-Apagada: #EEEDEA;
+    --Len-Resalte: rgba(41, 39, 43, .05);
 
     /* Texto */
     --Len-Texto: #29272B;
@@ -62,12 +67,56 @@
     --Len-Sombra: 0 1px 2px rgba(41, 39, 43, .05), 0 6px 18px rgba(41, 39, 43, .07);
     --Len-Sombra-Flotante: 0 2px 6px rgba(41, 39, 43, .08), 0 18px 40px rgba(41, 39, 43, .12);
 
+    /* Fondo detras de una modal. No es Tinta porque en oscuro Tinta se aclara */
+    --Len-Velo: #29272B;
+
     --Len-Transicion-Rapida: 180ms;
     --Len-Transicion-Normal: 320ms;
     --Len-Transicion-Editorial: 520ms;
 
     --Len-Z-Header: 1020;
     --Len-Z-Flotante: 1050;
+}
+
+/* Tema oscuro. Solo lo pone _LayoutAdmin: la tienda nunca lo lleva.
+   Tinta sigue siendo la tinta de mas contraste, asi que se aclara, y los
+   colores fuertes se aclaran con ella; por eso el texto invertido pasa a
+   oscuro y los botones quedan claros con letra oscura. Contraste revisado:
+   texto 4.5:1 o mas, bordes de campo y graficos 3:1 o mas */
+:root[data-bs-theme="dark"] {
+    --Len-Tinta: #ECE9EE;
+    --Len-Tinta-Hover: #CFCAD3;
+    --Len-Frambuesa: #E8607A;
+
+    --Len-Accion: #F28A9D;
+    --Len-Accion-Hover: #F7AAB8;
+    --Len-Exito: #AFC970;
+    --Len-Aviso: #E3B562;
+    --Len-Peligro: #F2958E;
+    --Len-Peligro-Hover: #F6B2AD;
+
+    --Len-Fondo: #1A191C;
+    --Len-Superficie: #232125;
+    --Len-Superficie-Alterna: #2B292E;
+    --Len-Superficie-Apagada: #333036;
+    --Len-Resalte: rgba(236, 233, 238, .06);
+
+    --Len-Texto: #ECE9EE;
+    --Len-Texto-Suave: #ADA8B1;
+    --Len-Texto-Invertido: #1A191C;
+
+    --Len-Borde: rgba(236, 233, 238, .14);
+    --Len-Borde-Marcado: rgba(236, 233, 238, .26);
+    --Len-Borde-Campo: #8E8993;
+
+    --Len-Exito-Suave: #28301B;
+    --Len-Aviso-Suave: #362C18;
+    --Len-Peligro-Suave: #3B2321;
+    --Len-Marca-Suave: #3A2129;
+
+    --Len-Sombra: 0 1px 2px rgba(0, 0, 0, .3), 0 6px 18px rgba(0, 0, 0, .25);
+    --Len-Sombra-Flotante: 0 2px 6px rgba(0, 0, 0, .35), 0 18px 40px rgba(0, 0, 0, .45);
+    --Len-Velo: #000000;
 }
 
 
@@ -245,8 +294,8 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .LenBoton--Principal:hover {
-    background-color: #9F243D;
-    border-color: #9F243D;
+    background-color: var(--Len-Accion-Hover);
+    border-color: var(--Len-Accion-Hover);
     color: var(--Len-Texto-Invertido);
 }
 
@@ -292,8 +341,8 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .LenBoton--Peligro:hover {
-    background-color: #741F18;
-    border-color: #741F18;
+    background-color: var(--Len-Peligro-Hover);
+    border-color: var(--Len-Peligro-Hover);
     color: var(--Len-Texto-Invertido);
 }
 
@@ -378,7 +427,7 @@ h1, h2, h3, h4, h5, h6 {
 
 .LenCampo:disabled,
 .LenCampo[readonly] {
-    background-color: #EEEDEA;
+    background-color: var(--Len-Superficie-Apagada);
     color: var(--Len-Texto-Suave);
     cursor: not-allowed;
 }
@@ -399,6 +448,11 @@ select.LenCampo {
     background-position: right .9rem center;
     background-repeat: no-repeat;
     padding-right: 2.4rem;
+}
+
+/* Un data URI no lee variables: la flecha clara va repetida aparte */
+[data-bs-theme="dark"] select.LenCampo {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23ECE9EE' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 
 .LenCampo--Corto {
@@ -616,7 +670,7 @@ select.LenCampo {
 /* Producto sin foto cargada */
 .LenProducto-SinImagen {
     align-items: center;
-    background-color: #EEEDEA;
+    background-color: var(--Len-Superficie-Apagada);
     color: var(--Len-Texto-Suave);
     display: flex;
     flex-direction: column;
@@ -1371,7 +1425,7 @@ html:has(.LenAdmin) {
 }
 
 .LenAdmin-Nav a:hover {
-    background-color: rgba(41, 39, 43, .05);
+    background-color: var(--Len-Resalte);
 }
 
 .LenAdmin-Nav a[aria-current="page"] {
@@ -1570,7 +1624,7 @@ html:has(.LenAdmin) {
 
 .LenGaleria-Principal {
     aspect-ratio: 1 / 1;
-    background-color: #EEEDEA;
+    background-color: var(--Len-Superficie-Apagada);
     border: 0;
     border-radius: var(--Len-Radio-Producto);
     display: block;
@@ -1600,7 +1654,7 @@ button.LenGaleria-Principal {
 }
 
 .LenGaleria-Miniatura {
-    background-color: #EEEDEA;
+    background-color: var(--Len-Superficie-Apagada);
     border: 1px solid transparent;
     border-radius: var(--Len-Radio-Producto);
     cursor: pointer;
@@ -1625,7 +1679,7 @@ button.LenGaleria-Principal {
 .LenMarcador {
     align-items: center;
     aspect-ratio: 1 / 1;
-    background-color: #EEEDEA;
+    background-color: var(--Len-Superficie-Apagada);
     color: var(--Len-Texto-Suave);
     display: flex;
     flex-direction: column;
@@ -1647,6 +1701,12 @@ button.LenGaleria-Principal {
     object-fit: cover;
     width: 100%;
 }
+
+/* La foto grande del detalle se ve entera y no pasa de este alto. Va despues
+   de .LenMarcador img para ganarle al recorte */
+.LenGaleria-Principal { max-height: min(32rem, 70vh); }
+.LenGaleria-Principal .LenMarcador { aspect-ratio: auto; height: 100%; }
+.LenGaleria-Principal .LenMarcador img { object-fit: contain; }
 .LenMarcador--Pequeno { flex-shrink: 0; height: 3.5rem; width: 3.5rem; }
 
 
@@ -1689,7 +1749,7 @@ button.LenGaleria-Principal {
 
 .modal-backdrop,
 .offcanvas-backdrop {
-    --bs-backdrop-bg: var(--Len-Tinta);
+    --bs-backdrop-bg: var(--Len-Velo);
     --bs-backdrop-opacity: .45;
 }
 
@@ -2022,8 +2082,8 @@ a.LenBoton[aria-disabled="true"] {
 }
 
 /* Variante grafito y ajustes de estados deshabilitados */
-.LenBoton--Grafito { background: var(--Len-Tinta); border-color: var(--Len-Tinta); color: #fff; }
-.LenBoton--Grafito:hover { background: #454149; color: #fff; }
+.LenBoton--Grafito { background: var(--Len-Tinta); border-color: var(--Len-Tinta); color: var(--Len-Texto-Invertido); }
+.LenBoton--Grafito:hover { background: var(--Len-Tinta-Hover); color: var(--Len-Texto-Invertido); }
 .LenBoton:disabled:hover { background-color: var(--Len-Accion); border-color: var(--Len-Accion); }
 .LenBoton--Secundario:disabled:hover { background: transparent; border-color: var(--Len-Borde-Marcado); color: var(--Len-Texto); }
 .LenTabla th.LenTabla-Numero { text-align: right; }
@@ -2156,6 +2216,17 @@ a.LenBoton[aria-disabled="true"] {
     flex-wrap: wrap;
     gap: .4rem;
     margin-top: .5rem;
+}
+
+/* Las capsulas de bajo inventario son enlaces a la lista filtrada */
+a.LenBadge {
+    text-decoration: none;
+}
+
+a.LenBadge:hover,
+a.LenBadge:focus-visible {
+    color: var(--Len-Texto);
+    text-decoration: underline;
 }
 
 .LenStock {

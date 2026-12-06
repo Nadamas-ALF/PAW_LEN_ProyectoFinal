@@ -57,6 +57,7 @@ namespace LEN_Web.Controllers
         public async Task<IActionResult> Productos(
             string? busqueda,
             int? idCategoria,
+            string? mostrar,
             int pagina = 1)
         {
             // Preparar los parametros de consulta
@@ -72,6 +73,13 @@ namespace LEN_Web.Controllers
 
             if (idCategoria.HasValue)
                 parametros.Add($"idCategoria={idCategoria.Value}");
+
+            if (mostrar == ListadoProductosViewModel.MostrarUnicas)
+                parametros.Add("soloPiezasUnicas=true");
+            else if (mostrar == ListadoProductosViewModel.MostrarConStock)
+                parametros.Add("soloConStock=true");
+            else
+                mostrar = null;
 
             string ruta = "productos?" + string.Join("&", parametros);
 
@@ -130,6 +138,7 @@ namespace LEN_Web.Controllers
 
                 Busqueda = busqueda,
                 IdCategoria = idCategoria,
+                Mostrar = mostrar,
                 PaginaActual = pagina,
                 TotalPaginas = totalPaginas,
 
@@ -356,6 +365,8 @@ namespace LEN_Web.Controllers
             return View(DatosEjemplo.Facturas(busqueda, fechaInicio, fechaFin, pagina));
         }
 
+        private const int UsuariosPorPagina = 3;
+
         public async Task<IActionResult> Usuarios(
             string? busqueda,
             int? idRol,
@@ -372,6 +383,14 @@ namespace LEN_Web.Controllers
                 return this.PaginaError(resultado);
 
             var usuarios = resultado.Datos;
+
+            var roles = await _api.Obtener<List<RolOpcion>>("usuarios/roles");
+
+            if (roles.Tipo == TipoResultadoApi.SinPermiso)
+                return await this.SinPermiso(roles);
+
+            if (!roles.EsExito || roles.Datos is null)
+                return this.PaginaError(roles);
 
             // Aplicar el filtro de busqueda
             var encontrados = usuarios.AsEnumerable();
@@ -405,7 +424,7 @@ namespace LEN_Web.Controllers
             // Calcular la paginacion
             int totalPaginas = Math.Max(
                 1,
-                (int)Math.Ceiling(lista.Count / (double)DatosEjemplo.UsuariosPorPagina));
+                (int)Math.Ceiling(lista.Count / (double)UsuariosPorPagina));
 
             int paginaSegura = Math.Clamp(pagina, 1, totalPaginas);
 
@@ -413,11 +432,11 @@ namespace LEN_Web.Controllers
             var modelo = new ListadoUsuariosViewModel
             {
                 Usuarios = lista
-                    .Skip((paginaSegura - 1) * DatosEjemplo.UsuariosPorPagina)
-                    .Take(DatosEjemplo.UsuariosPorPagina)
+                    .Skip((paginaSegura - 1) * UsuariosPorPagina)
+                    .Take(UsuariosPorPagina)
                     .ToList(),
 
-                Roles = DatosEjemplo.Roles(),
+                Roles = roles.Datos,
 
                 Busqueda = busqueda,
                 IdRol = idRol,
@@ -460,6 +479,14 @@ namespace LEN_Web.Controllers
                 return RedirectToAction(nameof(Usuarios));
             }
 
+            var roles = await _api.Obtener<List<RolOpcion>>("usuarios/roles");
+
+            if (roles.Tipo == TipoResultadoApi.SinPermiso)
+                return await this.SinPermiso(roles);
+
+            if (!roles.EsExito || roles.Datos is null)
+                return this.PaginaError(roles);
+
             // Consultar las direcciones activas e inactivas
             var resultadoDirecciones = await _api.Obtener<List<DireccionAdminApi>>(
                 $"direcciones/usuarios/{idUsuario}?incluirInactivas=true");
@@ -484,7 +511,7 @@ namespace LEN_Web.Controllers
             var modelo = new DetalleUsuarioViewModel
             {
                 Usuario = usuario,
-                Roles = DatosEjemplo.Roles(),
+                Roles = roles.Datos,
 
                 Direcciones = resultadoDirecciones.Datos.Select(d => new DireccionEnvio
                 {

@@ -64,6 +64,13 @@ public class UsuarioRepositorio : IUsuarioRepositorio
                 @ContrasenaHash = {contrasenaHash}");
     }
 
+    public async Task<List<RolDto>> ListarRoles()
+    {
+        return await _contexto.Database
+            .SqlQuery<RolDto>($"EXEC dbo.SP_Rol_Listar")
+            .ToListAsync();
+    }
+
     public async Task<List<UsuarioAdminDto>> Listar()
     {
         return await _contexto.Database

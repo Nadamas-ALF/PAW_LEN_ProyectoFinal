@@ -61,6 +61,13 @@ namespace LEN_Web.Models
 
         public int? IdCategoria { get; set; }
 
+        // Opciones del filtro "Mostrar". Sin valor salen todos
+        public const string MostrarUnicas = "unicas";
+
+        public const string MostrarConStock = "constock";
+
+        public string? Mostrar { get; set; }
+
         public int PaginaActual { get; set; } = 1;
 
         public int TotalPaginas { get; set; } = 1;

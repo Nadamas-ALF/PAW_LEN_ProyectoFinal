@@ -1,6 +1,6 @@
 @*
 Gestion de productos. Origen Admin/Productos.html. Layout _LayoutAdmin. Solo Administrador
-Datos de ListadoProductosViewModel mientras no exista SP_Producto_Listar
+Datos de ListadoProductosViewModel. len.js busca mientras se escribe y cambia solo los resultados
 El panel si ve los dados de baja: es el unico lugar donde se vuelven a activar
 El estado tiene tres valores y los calcula el modelo, no la vista
 Cada fila lleva su propio formulario de stock para ajustarlo sin salir de la tabla
@@ -13,6 +13,7 @@ Cada fila lleva su propio formulario de stock para ajustarlo sin salir de la tab
     {
         ["busqueda"] = Model.Busqueda,
         ["idCategoria"] = Model.IdCategoria?.ToString(),
+        ["mostrar"] = Model.Mostrar,
     };
 }
 
@@ -38,7 +39,9 @@ Cada fila lleva su propio formulario de stock para ajustarlo sin salir de la tab
             <div class="LenAviso-Chips">
                 @foreach (var alerta in Model.AlertasBajoStock)
                 {
-                    <span class="LenBadge LenBadge--Negativo">@alerta.NombreProducto (@alerta.Stock)</span>
+                    <a class="LenBadge LenBadge--Negativo" asp-controller="Admin" asp-action="Productos"
+                       asp-route-busqueda="@alerta.NombreProducto"
+                       title="Ver en la lista">@alerta.NombreProducto (@alerta.Stock)</a>
                 }
             </div>
         </div>
@@ -46,10 +49,11 @@ Cada fila lleva su propio formulario de stock para ajustarlo sin salir de la tab
 }
 
 
-<form method="get" asp-controller="Admin" asp-action="Productos" class="LenFiltros mb-4">
+<form method="get" asp-controller="Admin" asp-action="Productos" class="LenFiltros mb-4"
+      data-len-busqueda-viva="resultadosProductos">
     <div class="LenFiltros-Principal">
         <label class="LenEtiqueta" for="Busqueda">Buscar</label>
-        <input type="text" class="LenCampo" id="Busqueda" name="busqueda"
+        <input type="text" class="LenCampo" id="Busqueda" name="busqueda" autocomplete="off"
                value="@Model.Busqueda" placeholder="Nombre del producto">
     </div>
     <div>
@@ -63,12 +67,23 @@ Cada fila lleva su propio formulario de stock para ajustarlo sin salir de la tab
             }
         </select>
     </div>
+    <div>
+        <label class="LenEtiqueta" for="Mostrar">Mostrar</label>
+        <select class="LenCampo" id="Mostrar" name="mostrar">
+            <option value="">Todos</option>
+            <option value="@ListadoProductosViewModel.MostrarUnicas"
+                    selected="@(Model.Mostrar == ListadoProductosViewModel.MostrarUnicas)">Solo piezas &uacute;nicas</option>
+            <option value="@ListadoProductosViewModel.MostrarConStock"
+                    selected="@(Model.Mostrar == ListadoProductosViewModel.MostrarConStock)">Solo con stock</option>
+        </select>
+    </div>
     <button type="submit" class="LenBoton LenBoton--Secundario">
         <i class="bi bi-search" aria-hidden="true"></i> Filtrar
     </button>
 </form>
 
 
+<div id="resultadosProductos">
 @if (Model.Productos.Count > 0)
 {
     <div class="LenPanel LenTabla-Envoltura p-0">
@@ -192,3 +207,4 @@ else
         Texto = "Ajuste los filtros o registre un nuevo producto.",
         Clases = "mt-4" })" />
 }
+</div>

@@ -20,7 +20,8 @@ El corazon de favoritos lo decide la tarjeta y solo sale con la sesion abierta
     </div>
 </div>
 
-<form method="get" asp-controller="Publico" asp-action="Catalogo" class="LenFiltros mb-5">
+<form method="get" asp-controller="Publico" asp-action="Catalogo" class="LenFiltros mb-5"
+      data-len-busqueda-viva="resultadosCatalogo">
     <div class="LenFiltros-Principal">
         <label class="LenSoloLectores" for="Busqueda">Buscar por nombre</label>
         <input type="text" class="LenCampo" id="Busqueda" name="busqueda"
@@ -47,6 +48,8 @@ El corazon de favoritos lo decide la tarjeta y solo sale con la sesion abierta
 </form>
 
 
+@* La busqueda mientras se escribe cambia solo esta caja *@
+<div id="resultadosCatalogo">
 @if (Model.Productos.Any())
 {
     <div class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-4">
@@ -84,3 +87,4 @@ else
         Texto = "Intente con otros filtros o vuelva m&aacute;s tarde.",
         Clases = "mt-5" })" />
 }
+</div>
