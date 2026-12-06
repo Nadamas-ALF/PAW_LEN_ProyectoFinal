@@ -111,6 +111,15 @@ builder.Services.AddScoped<IFavoritoServicio, FavoritoServicio>();
 builder.Services.AddScoped<IPedidoRepositorio, PedidoRepositorio>();
 builder.Services.AddScoped<IPedidoServicio, PedidoServicio>();
 
+// Pagos (BT-12): controlador API -> servicio -> repositorio -> SQL Server.
+builder.Services.AddScoped<IPagoRepositorio, PagoRepositorio>();
+builder.Services.AddScoped<IPagoServicio, PagoServicio>();
+
+
+// Carrito de compras (BT-08): controlador API -> servicio -> repositorio -> SQL Server.
+builder.Services.AddScoped<ICarritoRepositorio, CarritoRepositorio>();
+builder.Services.AddScoped<ICarritoServicio, CarritoServicio>();
+
 // Tablero y reportes (BT-13).
 builder.Services.AddScoped<ITableroRepositorio, TableroRepositorio>();
 builder.Services.AddScoped<ITableroServicio, TableroServicio>();

@@ -182,11 +182,29 @@ namespace LEN_Web.Models
 
         public int IdEstadoPago { get; set; }
 
+        // BT-12. Total de registros sin aplicar la paginación.
+        public int TotalFilas { get; set; }
+
         public string NombreEstado { get; set; } = string.Empty;
 
         // 3 es Anulado en TB_ESTADO_PAGO
         public bool EstaAnulado => IdEstadoPago == 3;
     }
+
+    // BT-12. HU-PAG-001. Indicadores generales del panel de pagos.
+    public class PagoResumenAdmin
+    {
+        public int TotalPagos { get; set; }
+
+        public decimal TotalRecaudado { get; set; }
+
+        public int PagosHoy { get; set; }
+
+        public decimal RecaudadoHoy { get; set; }
+
+        public int PagosAnulados { get; set; }
+    }
+
 
     public class ListadoPagosViewModel
     {

@@ -1,9 +1,12 @@
+
 @*
-Administracion de pagos. Origen Admin/Pagos.html. Layout _LayoutAdmin. Solo Administrador
-Solo consulta: los pagos los crea el checkout y los anula la cancelacion del pedido
-Datos de ListadoPagosViewModel mientras no existan SP_Pago_ConsultarResumen ni SP_Pago_Listar
-Los cuatro indicadores miran toda la historia, no la pagina ni el filtro
-Aca los indicadores no llevan icono, a diferencia de los del tablero
+Administración de pagos. Origen Admin/Pagos.html. Layout _LayoutAdmin.
+Solo Administrador.
+Solo consulta: los pagos los crea el checkout y los anula la cancelación del pedido.
+Los datos se consultan mediante SP_Pago_Listar y SP_Pago_ConsultarResumen.
+Los cuatro indicadores muestran los totales generales, independientemente
+de los filtros o de la página actual.
+Los indicadores no llevan iconos.
 *@
 @model ListadoPagosViewModel
 @{
@@ -21,9 +24,8 @@ Aca los indicadores no llevan icono, a diferencia de los del tablero
 }
 
 <partial name="_Encabezado" model="@(new EncabezadoViewModel {
-    Titulo = "Administraci&oacute;n de pagos",
-    Texto = "Pagos simulados registrados por la tienda. Solo consulta." })" />
-
+    Titulo = "Administración de pagos",
+    Texto = "Consulta de los pagos registrados en la tienda. Solo consulta." })" />
 
 <section class="row g-4 mb-4" aria-label="Indicadores de pagos">
 
@@ -53,7 +55,6 @@ Aca los indicadores no llevan icono, a diferencia de los del tablero
             Pie = "Por pedidos cancelados" })" />
     </div>
 </section>
-
 
 <form method="get" asp-controller="Admin" asp-action="Pagos" class="LenFiltros mb-4">
     <div class="LenFiltros-Principal">
@@ -88,7 +89,6 @@ Aca los indicadores no llevan icono, a diferencia de los del tablero
     </button>
 </form>
 
-
 <div class="LenPanel p-0">
     <div class="LenPanel-Cabecera">
         <h2 class="LenPanel-Titulo"><i class="bi bi-credit-card" aria-hidden="true"></i> Pagos</h2>
@@ -101,7 +101,7 @@ Aca los indicadores no llevan icono, a diferencia de los del tablero
                     <th scope="col">Factura</th>
                     <th scope="col">Pedido</th>
                     <th scope="col">Cliente</th>
-                    <th scope="col">M&eacute;todo</th>
+                    <th scope="col">Método</th>
                     <th scope="col" class="LenTabla-Numero">Monto</th>
                     <th scope="col">Fecha</th>
                     <th scope="col">Comprobante</th>
@@ -113,7 +113,6 @@ Aca los indicadores no llevan icono, a diferencia de los del tablero
                 {
                     @foreach (var pago in Model.Pagos)
                     {
-                        @* El pago de un pedido cancelado queda anulado *@
                         <tr class="@(pago.EstaAnulado ? "LenTabla-Inactiva" : null)">
                             <td><strong>#@pago.IdPago</strong></td>
                             <td>@pago.NumeroFactura</td>
@@ -139,6 +138,10 @@ Aca los indicadores no llevan icono, a diferencia de los del tablero
                                 {
                                     <span class="LenBadge LenBadge--Negativo">@pago.NombreEstado</span>
                                 }
+                                else if (pago.NombreEstado == "Pendiente")
+                                {
+                                    <span class="LenBadge LenBadge--Proceso">@pago.NombreEstado</span>
+                                }
                                 else
                                 {
                                     <span class="LenBadge LenBadge--Exito">
@@ -151,7 +154,6 @@ Aca los indicadores no llevan icono, a diferencia de los del tablero
                 }
                 else
                 {
-                    @* El bloque vacio va dentro de la tabla, no despues *@
                     <tr>
                         <td colspan="9">
                             <partial name="_Vacio" model="@(new VacioViewModel {
