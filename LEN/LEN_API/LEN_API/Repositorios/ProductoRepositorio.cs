@@ -19,7 +19,9 @@ public class ProductoRepositorio : IProductoRepositorio
         int? idCategoria,
         bool soloActivos,
         int pagina,
-        int tamanoPagina)
+        int tamanoPagina,
+        bool soloPiezasUnicas,
+        bool soloConStock)
     {
         return await _contexto.Database
             .SqlQuery<ProductoAdminDto>($@"
@@ -28,7 +30,9 @@ public class ProductoRepositorio : IProductoRepositorio
                     @IdCategoria = {idCategoria},
                     @SoloActivos = {soloActivos},
                     @Pagina = {pagina},
-                    @TamanoPagina = {tamanoPagina}")
+                    @TamanoPagina = {tamanoPagina},
+                    @SoloPiezasUnicas = {soloPiezasUnicas},
+                    @SoloConStock = {soloConStock}")
             .ToListAsync();
     }
 

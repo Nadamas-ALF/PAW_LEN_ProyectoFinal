@@ -11,6 +11,8 @@ public interface IUsuarioServicio
 
     Task<List<UsuarioAdminDto>> Listar();
 
+    Task<List<RolDto>> ListarRoles();
+
     Task<int> RegistrarDesdeAdministracion(
     int idUsuarioAccion,
     CrearUsuarioAdminDto datos);

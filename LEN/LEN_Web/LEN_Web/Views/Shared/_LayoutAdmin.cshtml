@@ -1,14 +1,21 @@
 @*
 Layout del panel. Lo usan las 14 pantallas de Admin
 Barra lateral y barra superior van una sola vez aqui. El titulo lo pone cada vista
-El usuario de la barra es dato de ejemplo, todavia no hay sesion ni view component de iniciales
+El nombre, las iniciales y el rol salen de la sesion. Perfil abre el detalle de ese mismo usuario
 Pendiente: Usuarios debe salir solo para el rol Administrador cuando exista la autorizacion
-Pendiente: el boton de cambiar tema no hace nada y por eso queda deshabilitado
+El tema oscuro vive solo aqui, con len-tema.js en el head. La tienda nunca lo lleva
 *@
 @{
-    var usuarioPanel = "Marcela Vega Rojas";
-    var inicialesPanel = "MV";
-    var rolPanel = "Administrador";
+    // se arma con el modelo de usuarios para no repetir como salen las iniciales
+    var sesion = new UsuarioAdmin
+    {
+        Nombre = User.Identity?.Name ?? string.Empty,
+        Apellido = User.FindFirst(System.Security.Claims.ClaimTypes.Surname)?.Value ?? string.Empty,
+    };
+    var usuarioPanel = sesion.NombreCompleto;
+    var inicialesPanel = sesion.Iniciales;
+    var rolPanel = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value;
+    var perfilPanel = $"/Admin/UsuarioDetalle?idUsuario={User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value}";
 
     // Marca el enlace del menu que corresponde a la pantalla abierta. Un grupo
     // de acciones comparte enlace: ProductoCrear tambien ilumina Productos
@@ -25,6 +32,7 @@ Pendiente: el boton de cambiar tema no hace nada y por eso queda deshabilitado
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="~/lib/bootstrap-icons/bootstrap-icons.css">
     <link rel="stylesheet" href="~/css/len.css">
+    <script src="~/js/len-tema.js"></script>
 </head>
 <body>
 
@@ -71,7 +79,7 @@ Pendiente: el boton de cambiar tema no hace nada y por eso queda deshabilitado
                     </a>
                 </nav>
 
-                <a class="LenAdmin-Usuario" href="/Admin/UsuarioDetalle">
+                <a class="LenAdmin-Usuario" href="@perfilPanel">
                     <span class="LenAvatar">@inicialesPanel</span>
                     <span>
                         <strong>@usuarioPanel</strong>
@@ -92,8 +100,8 @@ Pendiente: el boton de cambiar tema no hace nada y por eso queda deshabilitado
                 </button>
 
                 <div class="ms-auto d-flex align-items-center gap-2">
-                    <button class="LenAccion" type="button" disabled
-                            aria-label="Cambiar tema" title="Cambiar tema: pendiente">
+                    <button class="LenAccion" type="button" data-len-tema
+                            aria-pressed="false" aria-label="Cambiar a tema oscuro" title="Cambiar a tema oscuro">
                         <i class="bi bi-moon-stars" aria-hidden="true"></i>
                     </button>
 
@@ -105,12 +113,12 @@ Pendiente: el boton de cambiar tema no hace nada y por eso queda deshabilitado
                         </button>
                         <ul class="dropdown-menu dropdown-menu-end LenDesplegable">
                             <li>
-                                <a class="dropdown-item" href="/Admin/UsuarioDetalle">
+                                <a class="dropdown-item" href="@perfilPanel">
                                     <i class="bi bi-person me-2" aria-hidden="true"></i>Perfil
                                 </a>
                             </li>
                             <li>
-                                <a class="dropdown-item" href="/Admin/UsuarioDetalle#Seguridad">
+                                <a class="dropdown-item" href="@perfilPanel#Seguridad">
                                     <i class="bi bi-shield-lock me-2" aria-hidden="true"></i>Seguridad
                                 </a>
                             </li>

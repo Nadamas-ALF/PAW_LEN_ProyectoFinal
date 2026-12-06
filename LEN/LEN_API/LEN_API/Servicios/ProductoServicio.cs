@@ -19,14 +19,18 @@ public class ProductoServicio : IProductoServicio
         int? idCategoria,
         bool soloActivos,
         int pagina,
-        int tamanoPagina)
+        int tamanoPagina,
+        bool soloPiezasUnicas,
+        bool soloConStock)
     {
         return await _productoRepositorio.Listar(
             busqueda,
             idCategoria,
             soloActivos,
             pagina,
-            tamanoPagina);
+            tamanoPagina,
+            soloPiezasUnicas,
+            soloConStock);
     }
 
 

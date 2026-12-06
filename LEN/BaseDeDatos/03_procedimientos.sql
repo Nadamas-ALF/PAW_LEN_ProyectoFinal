@@ -2008,7 +2008,9 @@ CREATE OR ALTER PROCEDURE dbo.SP_Producto_Listar
     @IdCategoria  INT = NULL,
     @SoloActivos  BIT = 0,
     @Pagina       INT = 1,
-    @TamanoPagina INT = 10
+    @TamanoPagina INT = 10,
+    @SoloPiezasUnicas BIT = 0,
+    @SoloConStock BIT = 0
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -2050,6 +2052,8 @@ BEGIN
     WHERE (@Busqueda IS NULL OR P.Nombre LIKE N'%' + @Busqueda + N'%')
       AND (@IdCategoria IS NULL OR P.IdCategoria = @IdCategoria)
       AND (@SoloActivos = 0 OR P.Activo = 1)
+      AND (@SoloPiezasUnicas = 0 OR P.EsPiezaUnica = 1)
+      AND (@SoloConStock = 0 OR P.Stock > 0)
     ORDER BY P.FechaCreacion DESC, P.IdProducto DESC
     OFFSET (@Pagina - 1) * @TamanoPagina ROWS
     FETCH NEXT @TamanoPagina ROWS ONLY;
@@ -2312,7 +2316,8 @@ END;
 GO
 
 /* Alerta de existencias. Bajo stock es una consulta, no un estado
-   guardado: se calcula contra el umbral que manda la pantalla. */
+   guardado: se calcula contra el umbral que manda la pantalla. Una
+   pieza unica con su unidad esta completa: solo alerta si se agota. */
 CREATE OR ALTER PROCEDURE dbo.SP_Producto_ListarBajoStock
     @StockMinimo INT = 3
 AS
@@ -2333,6 +2338,7 @@ BEGIN
     INNER JOIN dbo.TB_CATEGORIA AS C ON C.IdCategoria = P.IdCategoria
     WHERE P.Activo = 1
       AND P.Stock <= @StockMinimo
+      AND (P.EsPiezaUnica = 0 OR P.Stock = 0)
     ORDER BY P.Stock, P.Nombre;
 END;
 GO

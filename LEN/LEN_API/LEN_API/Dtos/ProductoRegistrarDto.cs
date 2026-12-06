@@ -6,13 +6,13 @@ namespace LEN_API.Dtos;
 public class ProductoRegistrarDto
 {
     [Required(ErrorMessage = "El nombre del producto es obligatorio.")]
-    [StringLength(150)]
+    [StringLength(150, ErrorMessage = "El nombre admite hasta 150 caracteres.")]
     public string Nombre { get; set; } = string.Empty;
 
     public string? Descripcion { get; set; }
 
     [Range(typeof(decimal), "0", "99999999.99",
-        ErrorMessage = "El precio debe ser mayor o igual a cero.")]
+        ErrorMessage = "El precio debe estar entre 0 y 99 999 999,99.")]
     public decimal Precio { get; set; }
 
     [Range(0, int.MaxValue,

@@ -117,7 +117,16 @@ builder.Services.AddScoped<ITableroServicio, TableroServicio>();
 builder.Services.AddScoped<IReporteRepositorio, ReporteRepositorio>();
 builder.Services.AddScoped<IReporteServicio, ReporteServicio>();
 
-builder.Services.AddControllers()
+builder.Services.AddControllers(opciones =>
+    {
+        // un parametro mal formado (anio=abc) tambien se explica en espanol
+        var mensajes = opciones.ModelBindingMessageProvider;
+        mensajes.SetAttemptedValueIsInvalidAccessor((valor, campo) => $"El valor '{valor}' no es válido para {campo}.");
+        mensajes.SetNonPropertyAttemptedValueIsInvalidAccessor(valor => $"El valor '{valor}' no es válido.");
+        mensajes.SetUnknownValueIsInvalidAccessor(campo => $"El valor indicado para {campo} no es válido.");
+        mensajes.SetValueIsInvalidAccessor(valor => $"El valor '{valor}' no es válido.");
+        mensajes.SetValueMustNotBeNullAccessor(valor => "Falta un valor obligatorio.");
+    })
     .ConfigureApiBehaviorOptions(opciones =>
     {
         // un 400 de validacion tiene la misma forma que uno de negocio: { mensaje }

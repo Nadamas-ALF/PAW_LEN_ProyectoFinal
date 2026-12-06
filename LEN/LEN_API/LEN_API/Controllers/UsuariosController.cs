@@ -40,6 +40,14 @@ public class UsuariosController : ControllerBase
         return Ok(usuarios);
     }
 
+    // 200 con los roles activos, para los selectores de la pantalla de usuarios
+    [Authorize(Roles = "Administrador")]
+    [HttpGet("roles")]
+    public async Task<IActionResult> Roles()
+    {
+        return Ok(await _servicio.ListarRoles());
+    }
+
     [Authorize(Roles = "Administrador")]
     [HttpPost]
     public async Task<IActionResult> RegistrarDesdeAdministracion(

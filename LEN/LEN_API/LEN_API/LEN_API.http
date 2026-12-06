@@ -239,3 +239,42 @@ GET {{LEN_API_HostAddress}}/api/reportes/ventas?fechaInicio={{FechaInicio}}&fech
 ### Con token de Cliente: 403
 GET {{LEN_API_HostAddress}}/api/reportes/ventas?fechaInicio={{FechaInicio}}&fechaFin={{FechaFin}}
 Authorization: Bearer {{Token}}
+
+### BT-04. Listado del panel solo con piezas unicas: 200, todas con esPiezaUnica true
+GET {{LEN_API_HostAddress}}/api/productos?soloPiezasUnicas=true
+Authorization: Bearer {{TokenAdmin}}
+
+### Solo con stock: 200, todas con stock mayor a 0
+GET {{LEN_API_HostAddress}}/api/productos?soloConStock=true
+Authorization: Bearer {{TokenAdmin}}
+
+### Bajo inventario: 200, sin piezas unicas que todavia tengan su unidad
+GET {{LEN_API_HostAddress}}/api/productos/bajo-stock
+Authorization: Bearer {{TokenAdmin}}
+
+### Pieza unica con stock 2: 400 con { mensaje }
+POST {{LEN_API_HostAddress}}/api/productos
+Authorization: Bearer {{TokenAdmin}}
+Content-Type: application/json
+
+{ "nombre": "Prueba", "precio": 1000, "stock": 2, "esPiezaUnica": true, "idCategoria": 1 }
+
+### Precio sobre el limite al editar: 400 con el mensaje en espanol
+PUT {{LEN_API_HostAddress}}/api/productos/1
+Authorization: Bearer {{TokenAdmin}}
+Content-Type: application/json
+
+{ "nombre": "Prueba", "precio": 100000000, "stock": 1, "esPiezaUnica": false, "idCategoria": 1 }
+
+### El listado con token de Cliente: 403
+GET {{LEN_API_HostAddress}}/api/productos?soloConStock=true
+Authorization: Bearer {{Token}}
+
+### Roles para los selectores del panel: 200 con token de Administrador (401 sin token, 403 con Cliente)
+GET {{LEN_API_HostAddress}}/api/usuarios/roles
+Authorization: Bearer {{TokenAdmin}}
+
+### Parametro mal formado: 400 con el mensaje en espanol
+GET {{LEN_API_HostAddress}}/api/tablero?anio=abc
+Authorization: Bearer {{TokenAdmin}}
+

@@ -1,6 +1,6 @@
 @*
 Administracion de usuarios. Origen Admin/Usuarios.html. Layout _LayoutAdmin. Solo Administrador
-Datos de ListadoUsuariosViewModel mientras no exista SP_Usuario_Listar
+Datos de ListadoUsuariosViewModel, del API (SP_Usuario_Listar y SP_Rol_Listar)
 Las internas y las de clientes en la misma tabla, como estan en TB_USUARIO
 Las iniciales del avatar las calcula el modelo, no la vista
 La modal de editar es una sola y len.js la llena con los data- de la fila
@@ -58,7 +58,8 @@ La modal de editar es una sola y len.js la llena con los data- de la fila
 </section>
 
 
-<form method="get" asp-controller="Admin" asp-action="Usuarios" class="LenFiltros mb-4">
+<form method="get" asp-controller="Admin" asp-action="Usuarios" class="LenFiltros mb-4"
+      data-len-busqueda-viva="resultadosUsuarios">
     <div class="LenFiltros-Principal">
         <label class="LenEtiqueta" for="Busqueda">Buscar</label>
         <div class="LenCampoGrupo">
@@ -89,6 +90,9 @@ La modal de editar es una sola y len.js la llena con los data- de la fila
     <button type="submit" class="LenBoton LenBoton--Secundario">Filtrar</button>
 </form>
 
+
+@* La busqueda mientras se escribe cambia solo esta caja *@
+<div id="resultadosUsuarios">
 
 <div class="LenPanel p-0">
     <div class="LenPanel-Cabecera"><h2 class="LenPanel-Titulo">Usuarios registrados</h2></div>
@@ -216,6 +220,8 @@ La modal de editar es una sola y len.js la llena con los data- de la fila
     TotalPaginas = Model.TotalPaginas,
     Ruta = "/Admin/Usuarios",
     Filtros = filtros })" />
+
+</div>
 
 
 <div class="modal fade LenModal" id="AgregarUsuario" tabindex="-1" aria-labelledby="TituloAgregarUsuario" aria-hidden="true">

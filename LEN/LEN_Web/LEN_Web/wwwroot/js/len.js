@@ -680,6 +680,113 @@
     }
 
     // ----------------------------------------------------------------
+    // 10. Busqueda mientras se escribe
+    // ----------------------------------------------------------------
+
+    // El formulario GET lleva data-len-busqueda-viva con el id de la caja de
+    // resultados. Se pide la misma pantalla que pediria el boton y solo se
+    // cambia esa caja, asi el campo no pierde el foco. Filtra el servidor
+    function busquedaViva() {
+        var formulario = document.querySelector('form[data-len-busqueda-viva]');
+
+        if (!formulario || !window.fetch || !window.DOMParser) {
+            return;
+        }
+
+        var id = formulario.getAttribute('data-len-busqueda-viva');
+        var campo = formulario.querySelector('input[name="busqueda"]');
+
+        if (!campo || !document.getElementById(id)) {
+            return;
+        }
+
+        var espera = null;
+        var turno = 0;
+        var anterior = campo.value.trim();
+
+        function buscar() {
+            var texto = campo.value.trim();
+
+            if (texto === anterior) {
+                return;
+            }
+
+            anterior = texto;
+
+            var direccion = new URL(formulario.action, window.location.href);
+            direccion.search = new URLSearchParams(new FormData(formulario)).toString();
+
+            // si llega tarde la respuesta de una busqueda vieja, se descarta
+            var miTurno = ++turno;
+
+            fetch(direccion.toString(), { credentials: 'same-origin' })
+                .then(function (respuesta) {
+                    if (!respuesta.ok || respuesta.redirected) {
+                        throw new Error('sin resultados');
+                    }
+
+                    return respuesta.text();
+                })
+                .then(function (html) {
+                    if (miTurno !== turno) {
+                        return;
+                    }
+
+                    var nuevo = new DOMParser().parseFromString(html, 'text/html').getElementById(id);
+
+                    if (!nuevo) {
+                        throw new Error('sin resultados');
+                    }
+
+                    document.getElementById(id).innerHTML = nuevo.innerHTML;
+                    window.history.replaceState(null, '', direccion.toString());
+                })
+                .catch(function () {
+                    // sesion vencida o fallo: se navega normal y sale la pantalla que toca
+                    if (miTurno === turno) {
+                        window.location.assign(direccion.toString());
+                    }
+                });
+        }
+
+        campo.addEventListener('input', function () {
+            window.clearTimeout(espera);
+            espera = window.setTimeout(buscar, 300);
+        });
+
+        formulario.addEventListener('submit', function () {
+            window.clearTimeout(espera);
+            turno++;
+        });
+    }
+
+    // ----------------------------------------------------------------
+    // 11. Tope de stock de la pieza unica
+    // ----------------------------------------------------------------
+
+    // Con la casilla marcada el campo no admite mas de 1 y el navegador frena el
+    // envio, sin perder lo escrito. La regla de verdad la tienen el API y la base
+    function topePiezaUnica() {
+        var casilla = document.querySelector('input[type="checkbox"][name="EsPiezaUnica"]');
+        var stock = document.querySelector('input[type="number"][name="Stock"]');
+
+        if (!casilla || !stock) {
+            return;
+        }
+
+        function ajustar() {
+            if (casilla.checked) {
+                stock.setAttribute('max', '1');
+            } else {
+                stock.removeAttribute('max');
+            }
+        }
+
+        casilla.addEventListener('change', ajustar);
+        ajustar();
+    }
+
+    // ----------------------------------------------------------------
 
     document.addEventListener('DOMContentLoaded', function () {
         contrasenasVisibles();
@@ -692,5 +799,7 @@
         confirmarAcciones();
         galeriaDeProducto();
         pestanasEnLaDireccion();
+        busquedaViva();
+        topePiezaUnica();
     });
 })();

@@ -23,6 +23,9 @@ public interface IUsuarioRepositorio
 
     Task<List<UsuarioAdminDto>> Listar();
 
+    // SP_Rol_Listar. Solo los roles activos
+    Task<List<RolDto>> ListarRoles();
+
     Task<int> RegistrarDesdeAdministracion(
     int idUsuarioAccion,
     CrearUsuarioAdminDto datos,

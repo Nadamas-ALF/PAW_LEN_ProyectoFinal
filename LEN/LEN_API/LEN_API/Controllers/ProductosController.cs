@@ -25,14 +25,18 @@ public class ProductosController : ControllerBase
         [FromQuery] int? idCategoria,
         [FromQuery] bool soloActivos = false,
         [FromQuery] int pagina = 1,
-        [FromQuery] int tamanoPagina = 10)
+        [FromQuery] int tamanoPagina = 10,
+        [FromQuery] bool soloPiezasUnicas = false,
+        [FromQuery] bool soloConStock = false)
     {
         var productos = await _productoServicio.Listar(
             busqueda,
             idCategoria,
             soloActivos,
             pagina,
-            tamanoPagina);
+            tamanoPagina,
+            soloPiezasUnicas,
+            soloConStock);
 
         return Ok(productos);
     }

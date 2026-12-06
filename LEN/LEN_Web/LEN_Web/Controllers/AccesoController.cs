@@ -195,6 +195,7 @@ namespace LEN_Web.Controllers
                 new Claim(ClaimTypes.NameIdentifier, sesion.IdUsuario.ToString()),
                 // Name es lo que saluda la cabecera: "Hola, Nombre"
                 new Claim(ClaimTypes.Name, sesion.Nombre),
+                new Claim(ClaimTypes.Surname, sesion.Apellido),
                 new Claim(ClaimTypes.Email, sesion.Correo),
                 new Claim(ClaimTypes.Role, sesion.NombreRol),
                 new Claim("IdRol", sesion.IdRol.ToString()),

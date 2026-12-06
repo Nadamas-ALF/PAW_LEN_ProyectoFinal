@@ -10,7 +10,9 @@ public interface IProductoRepositorio
         int? idCategoria,
         bool soloActivos,
         int pagina,
-        int tamanoPagina);
+        int tamanoPagina,
+        bool soloPiezasUnicas,
+        bool soloConStock);
 
 
 

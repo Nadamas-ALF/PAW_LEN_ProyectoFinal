@@ -81,6 +81,11 @@ public class UsuarioServicio : IUsuarioServicio
 
 
 
+    public async Task<List<RolDto>> ListarRoles()
+    {
+        return await _repositorio.ListarRoles();
+    }
+
     public async Task<List<UsuarioAdminDto>> Listar()
     {
         return await _repositorio.Listar();
