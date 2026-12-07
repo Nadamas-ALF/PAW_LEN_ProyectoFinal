@@ -218,24 +218,191 @@
 
         // Lo unico que se envia de todo el bloque de pago. Se arma del
         // campo visible porque los de cada bloque no llevan name
+
         function componerDato() {
             if (!oculto) {
                 return;
             }
 
-            var visible = null;
+            var elegida = selector.options[selector.selectedIndex];
+            var nombre = elegida
+                ? elegida.getAttribute('data-nombre')
+                : null;
 
-            Array.prototype.forEach.call(bloques, function (bloque) {
-                if (bloque.hidden) {
+            var dato = '';
+
+            switch (nombre) {
+
+                case 'Tarjeta':
+                    var numero = document.getElementById('TarjetaNumero');
+
+                    if (numero) {
+                        // El numero completo se usa solo en el navegador.
+                        var digitos = numero.value.replace(/\D/g, '');
+
+                        // Solo preparar el comprobante si el numero
+                        // tiene una longitud de tarjeta plausible.
+                        if (digitos.length >= 13 && digitos.length <= 19) {
+                            dato = digitos.slice(-4);
+                        }
+                    }
+                    break;
+
+                case 'Transferencia bancaria':
+                    var referencia = document.getElementById(
+                        'TransferenciaReferencia'
+                    );
+
+                    if (referencia) {
+                        dato = referencia.value.trim();
+                    }
+                    break;
+
+                case 'SINPE Móvil':
+                    var telefono = document.getElementById(
+                        'SinpeTelefono'
+                    );
+
+                    if (telefono) {
+                        dato = telefono.value.trim();
+                    }
+                    break;
+
+                case 'Efectivo contra entrega':
+                    // El servidor generara el comprobante simulado.
+                    dato = '';
+                    break;
+
+                default:
+                    dato = '';
+                    break;
+            }
+
+            // Solo el comprobante minimo se prepara para el POST.
+            oculto.value = dato;
+        }
+
+
+        // HU-PED-003: Validaciones del pago simulado.
+        function validarPago(evento) {
+            var opcion = selector.options[selector.selectedIndex];
+            var metodo = opcion
+                ? opcion.getAttribute('data-nombre')
+                : null;
+
+            function rechazar(campo, mensaje) {
+                evento.preventDefault();
+                campo.setCustomValidity(mensaje);
+                campo.reportValidity();
+            }
+
+            if (metodo === 'Tarjeta') {
+                var numero = document.getElementById('TarjetaNumero');
+                var vencimiento = document.getElementById('TarjetaVencimiento');
+                var cvv = document.getElementById('TarjetaCvv');
+
+                if (!numero || !vencimiento || !cvv) {
+                    evento.preventDefault();
                     return;
                 }
-                var campos = bloque.querySelectorAll('input');
-                if (campos.length > 0) {
-                    visible = campos[0];
-                }
-            });
 
-            oculto.value = visible ? visible.value : '';
+                var digitos = numero.value.replace(/\D/g, '');
+
+                if (!/^\d{13,19}$/.test(digitos)) {
+                    rechazar(numero,
+                        'Ingrese un numero de tarjeta ficticio valido.');
+                    return;
+                }
+
+                var fecha = /^(\d{2})\/(\d{2})$/
+                    .exec(vencimiento.value.trim());
+
+                if (!fecha) {
+                    rechazar(vencimiento,
+                        'Utilice el formato MM/AA.');
+                    return;
+                }
+
+                var mes = Number(fecha[1]);
+                var anio = 2000 + Number(fecha[2]);
+                var hoy = new Date();
+
+                if (mes < 1 || mes > 12 ||
+                    anio < hoy.getFullYear() ||
+                    (anio === hoy.getFullYear() &&
+                        mes < hoy.getMonth() + 1)) {
+
+                    rechazar(vencimiento,
+                        'La fecha de vencimiento no es valida.');
+                    return;
+                }
+
+                if (!/^\d{3,4}$/.test(cvv.value.trim())) {
+                    rechazar(cvv,
+                        'El CVV debe contener 3 o 4 digitos ficticios.');
+                    return;
+                }
+            }
+
+            if (metodo === 'Transferencia bancaria') {
+                var referencia = document.getElementById(
+                    'TransferenciaReferencia');
+
+                if (!referencia || !referencia.value.trim()) {
+                    evento.preventDefault();
+
+                    if (referencia) {
+                        rechazar(referencia,
+                            'Ingrese la referencia de la transferencia.');
+                    }
+                    return;
+                }
+            }
+
+            if (metodo === 'SINPE Móvil') {
+                var telefono = document.getElementById('SinpeTelefono');
+
+                if (!telefono ||
+                    !/^\d{8}$/.test(
+                        telefono.value.replace(/\D/g, ''))) {
+
+                    evento.preventDefault();
+
+                    if (telefono) {
+                        rechazar(telefono,
+                            'Ingrese un telefono de 8 digitos.');
+                    }
+                    return;
+                }
+            }
+
+            // Actualizar solamente el comprobante permitido.
+            componerDato();
+        }
+
+        // Limpiar errores al corregir o cambiar de metodo.
+        var camposPago = document.querySelectorAll(
+            '#TarjetaNumero, #TarjetaVencimiento, #TarjetaCvv, ' +
+            '#TransferenciaReferencia, #SinpeTelefono'
+        );
+
+        Array.prototype.forEach.call(camposPago, function (campo) {
+            campo.addEventListener('input', function () {
+                campo.setCustomValidity('');
+            });
+        });
+
+        selector.addEventListener('change', function () {
+            Array.prototype.forEach.call(camposPago, function (campo) {
+                campo.setCustomValidity('');
+            });
+        });
+
+        // Las validaciones se ejecutaran al enviar el formulario.
+        var formulario = selector.closest('form');
+
+        if (formulario) {
+            formulario.addEventListener('submit', validarPago);
         }
 
         selector.addEventListener('change', mostrar);
@@ -668,7 +835,9 @@
         motivoDeCancelacion();
         visorDeImagenes();
         cascadaDeUbicacion();
-        confirmarAcciones();
+        if (typeof confirmarAcciones === 'function') {
+            confirmarAcciones();
+        }
         galeriaDeProducto();
         pestanasEnLaDireccion();
         busquedaViva();

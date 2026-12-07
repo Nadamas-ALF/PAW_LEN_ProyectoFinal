@@ -38,17 +38,177 @@ namespace LEN_Web.Controllers
         }
 
 
-        public IActionResult Checkout()
+        public async Task<IActionResult> Checkout()
         {
-            return View(DatosEjemplo.Checkout(_entorno));
+            // BT-09: Obtener el carrito del cliente autenticado.
+            var carrito = await _api.Obtener<List<LineaCarrito>>(
+                "carrito/mios");
+
+            if (carrito.Tipo == TipoResultadoApi.SinPermiso)
+                return await this.SinPermiso(carrito);
+
+            if (!carrito.EsExito || carrito.Datos is null)
+                return this.PaginaError(carrito);
+
+            // No permitir continuar con el carrito vacio.
+            if (carrito.Datos.Count == 0)
+            {
+                TempData["MensajeError"] = "Su carrito está vacío.";
+                return RedirectToAction(nameof(Carrito));
+            }
+
+            // Comprobar disponibilidad de los productos.
+            if (carrito.Datos.Any(linea => !linea.Disponible))
+            {
+                TempData["MensajeError"] =
+                    "Revise la disponibilidad de los productos.";
+                return RedirectToAction(nameof(Carrito));
+            }
+
+            // HU-PED-001: Consultar las direcciones del cliente.
+            var direcciones = await _api.Obtener<List<DireccionEnvio>>(
+                "direcciones/mias");
+
+            if (direcciones.Tipo == TipoResultadoApi.SinPermiso)
+                return await this.SinPermiso(direcciones);
+
+            if (!direcciones.EsExito || direcciones.Datos is null)
+                return this.PaginaError(direcciones);
+
+            // HU-PED-002: Consultar métodos de pago activos.
+            var metodosPago = await _api.Obtener<List<MetodoPago>>(
+                "metodos-pago");
+
+            if (metodosPago.Tipo == TipoResultadoApi.SinPermiso)
+                return await this.SinPermiso(metodosPago);
+
+            if (!metodosPago.EsExito || metodosPago.Datos is null)
+                return this.PaginaError(metodosPago);
+
+            var modelo = new CheckoutViewModel
+            {
+                Lineas = carrito.Datos,
+
+                Direcciones = direcciones.Datos
+                    .Where(d => d.Activo)
+                    .OrderByDescending(d => d.EsPrincipal)
+                    .ToList(),
+
+                // HU-PED-002: Métodos obtenidos desde SQL Server.
+                MetodosPago = metodosPago.Datos
+            };
+
+            // HU-PED-004: Calcular el costo de envio inicial.
+            // Las direcciones ya vienen ordenadas con la principal primero.
+            var direccionInicial = modelo.Direcciones.FirstOrDefault();
+
+            if (direccionInicial != null)
+            {
+                var tarifa = await _api.Obtener<Dictionary<string, decimal>>(
+                    $"pedidos/costo-envio/{direccionInicial.IdDireccion}");
+
+                if (tarifa.Tipo == TipoResultadoApi.SinPermiso)
+                    return await this.SinPermiso(tarifa);
+
+                if (!tarifa.EsExito || tarifa.Datos is null)
+                    return this.PaginaError(tarifa);
+
+                if (!tarifa.Datos.TryGetValue(
+                        "costoEnvio", out decimal costoEnvio) ||
+                    costoEnvio < 0)
+                {
+                    TempData["MensajeError"] =
+                        "No fue posible calcular el costo de envio.";
+
+                    return RedirectToAction(nameof(Carrito));
+                }
+
+                modelo.CostoEnvio = costoEnvio;
+            }
+
+            return View(modelo);
         }
 
-        // Se llega despues de confirmar la compra. El procedimiento recibe IdPedido
-        // y IdUsuario los dos a proposito: sin el IdUsuario cualquiera veria la
-        // confirmacion de otro cambiando el numero
-        public IActionResult ConfirmacionPedido(int idPedido)
+        // ------------------------------------------------------------
+        // BT-09. Consultar costo de envio al cambiar direccion.
+        // ------------------------------------------------------------
+
+        [HttpGet]
+        public async Task<IActionResult> ObtenerCostoEnvioCheckout(
+            int idDireccion)
         {
-            return View(DatosEjemplo.Confirmacion(_entorno));
+            if (idDireccion <= 0)
+                return BadRequest(new
+                {
+                    mensaje = "Seleccione una direccion valida."
+                });
+
+            var resultado = await _api
+                .Obtener<Dictionary<string, decimal>>(
+                    $"pedidos/costo-envio/{idDireccion}");
+
+            if (!resultado.EsExito || resultado.Datos is null)
+                return StatusCode(502, new
+                {
+                    mensaje = "No fue posible consultar el costo de envio."
+                });
+
+            if (!resultado.Datos.TryGetValue(
+                    "costoEnvio", out decimal costo) ||
+                costo < 0)
+                return StatusCode(502, new
+                {
+                    mensaje = "La tarifa de envio no es valida."
+                });
+
+            return Json(new
+            {
+                costoEnvio = costo
+            });
+        }
+
+        // ------------------------------------------------------------
+        // BT-09. HU-PED-005.
+        // Consultar confirmacion real de una compra.
+        // ------------------------------------------------------------
+
+        public async Task<IActionResult> ConfirmacionPedido(
+            int idPedido)
+        {
+            // Validar el identificador del pedido.
+            if (idPedido <= 0)
+            {
+                TempData["MensajeError"] =
+                    "No fue posible consultar la confirmacion.";
+
+                return RedirectToAction(nameof(MisPedidos));
+            }
+
+            // Consultar el endpoint de LEN_API.
+            // La API identifica al cliente mediante el JWT.
+            var resultado = await _api.Obtener<ConfirmacionPedidoViewModel>(
+                $"pedidos/confirmacion/{idPedido}");
+
+            // Si el pedido no existe o pertenece a otro usuario,
+            // no mostrar informacion de la compra.
+            if (resultado.Tipo == TipoResultadoApi.NoEncontrado)
+            {
+                TempData["MensajeError"] =
+                    "No fue posible abrir la confirmacion solicitada.";
+
+                return RedirectToAction(nameof(MisPedidos));
+            }
+
+            // Verificar la autorizacion.
+            if (resultado.Tipo == TipoResultadoApi.SinPermiso)
+                return await this.SinPermiso(resultado);
+
+            // Comprobar que la consulta fue exitosa.
+            if (!resultado.EsExito || resultado.Datos is null)
+                return this.PaginaError(resultado);
+
+            // Mostrar la confirmacion con informacion real.
+            return View(resultado.Datos);
         }
 
         // BT-10. HU-PED-006. El API solo devuelve los pedidos del usuario del

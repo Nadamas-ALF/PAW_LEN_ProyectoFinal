@@ -119,6 +119,14 @@ namespace LEN_Web.Models
         public bool TieneDirecciones => Direcciones.Count > 0;
     }
 
+    // BT-09. Respuesta de la API al confirmar una compra.
+    public class PedidoConfirmadoRespuesta
+    {
+        public int IdPedido { get; set; }
+
+        public string NumeroFactura { get; set; } = string.Empty;
+    }
+
     public class LineaPedido
     {
         public int IdProducto { get; set; }
