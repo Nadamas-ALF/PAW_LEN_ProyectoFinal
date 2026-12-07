@@ -1,6 +1,7 @@
 ﻿using LEN_API.Dtos;
 using LEN_API.Infraestructura;
 using LEN_API.Repositorios;
+using System.Text.RegularExpressions;
 
 namespace LEN_API.Servicios;
 
@@ -73,6 +74,171 @@ public class PedidoServicio : IPedidoServicio
             PrecioUnitario = f.PrecioUnitario,
             SubtotalLinea = f.SubtotalLinea
         }).ToList();
+    }
+
+    // ------------------------------------------------------------
+    // BT-09. Confirmacion de compra
+    // HU-PED-003 y HU-PED-004
+    // ------------------------------------------------------------
+
+    public async Task<PedidoConfirmadoDto> Confirmar(
+        int idUsuario,
+        int idDireccion,
+        int idMetodoPago,
+        decimal costoEnvioCalculado,
+        string? datoPagoSimulado)
+    {
+        // Validaciones generales.
+        if (idUsuario <= 0)
+            throw new ExcepcionNegocio(
+                "El usuario no es valido.");
+
+        if (idDireccion <= 0)
+            throw new ExcepcionNegocio(
+                "Seleccione una direccion valida.");
+
+        if (costoEnvioCalculado < 0)
+            throw new ExcepcionNegocio(
+                "El costo de envio no es valido.");
+
+        string comprobante =
+            (datoPagoSimulado ?? string.Empty).Trim();
+
+        // Validar el comprobante segun el metodo seleccionado.
+        // IDs sujetos a verificacion del catalogo SQL.
+        switch (idMetodoPago)
+        {
+            case 1: // Tarjeta
+
+                // Nunca aceptar el numero completo.
+                if (!Regex.IsMatch(comprobante, @"^\d{4}$"))
+                    throw new ExcepcionNegocio(
+                        "El comprobante de tarjeta debe " +
+                        "contener solo los ultimos cuatro digitos.");
+
+                break;
+
+            case 2: // Transferencia bancaria
+
+                if (string.IsNullOrWhiteSpace(comprobante) ||
+                    comprobante.Length > 50 ||
+                    comprobante.Any(char.IsControl))
+                    throw new ExcepcionNegocio(
+                        "Ingrese una referencia de transferencia valida.");
+
+                break;
+
+            case 3: // SINPE Movil
+
+                // Aceptar telefono con o sin guion.
+                var telefono = comprobante
+                    .Replace("-", "")
+                    .Replace(" ", "");
+
+                if (!Regex.IsMatch(telefono, @"^\d{8}$"))
+                    throw new ExcepcionNegocio(
+                        "El telefono SINPE debe tener ocho digitos.");
+
+                comprobante = telefono;
+                break;
+
+            case 4: // Efectivo contra entrega
+
+                // No se solicita comprobante al cliente.
+                if (!string.IsNullOrEmpty(comprobante))
+                    throw new ExcepcionNegocio(
+                        "El pago en efectivo no requiere comprobante.");
+
+                break;
+
+            default:
+                throw new ExcepcionNegocio(
+                    "Seleccione un metodo de pago valido.");
+        }
+
+        // Ejecutar el procedimiento almacenado
+        // mediante el repositorio existente.
+        return await _repositorio.Confirmar(
+            idUsuario,
+            idDireccion,
+            idMetodoPago,
+            costoEnvioCalculado,
+            idMetodoPago == 4 ? null : comprobante);
+    }
+
+    // ------------------------------------------------------------
+    // BT-09. HU-PED-005.
+    // Consultar confirmacion de compra.
+    // ------------------------------------------------------------
+
+    public async Task<PedidoDetalleDto?> ConsultarConfirmacion(
+        int idPedido,
+        int idUsuario)
+    {
+        // Consultar las filas del procedimiento almacenado.
+        var filas = await _repositorio.ConsultarConfirmacion(
+            idPedido,
+            idUsuario);
+
+        // Si no existe o pertenece a otro usuario,
+        // no se devuelve informacion.
+        if (filas.Count == 0)
+            return null;
+
+        // La primera fila contiene el encabezado del pedido.
+        var pedido = filas[0];
+
+        // Reutilizar el DTO existente de detalle.
+        var confirmacion = new PedidoDetalleDto
+        {
+            IdPedido = pedido.IdPedido,
+            NumeroFactura = pedido.NumeroFactura ?? string.Empty,
+            FechaPedido = pedido.FechaPedido,
+
+            Subtotal = pedido.Subtotal,
+            CostoEnvio = pedido.CostoEnvio,
+            Total = pedido.Total,
+
+            NombreEstado = pedido.NombreEstado,
+            EstadoVisible = pedido.EstadoVisible,
+
+            ClaseCssEstado = pedido.EstadoVisible switch
+            {
+                "Comprada" => "LenBadge--Exito",
+                "En camino" => "LenBadge--Proceso",
+                "Recibido" => "LenBadge--Exito",
+                _ => "LenBadge--Neutro"
+            },
+
+            NombreMetodoPago = pedido.NombreMetodoPago
+                ?? string.Empty,
+
+            ComprobantePago = pedido.ComprobantePago,
+
+            // Direccion utilizada para la compra.
+            Direccion = new DireccionAdminDto
+            {
+                NombreDestinatario = pedido.NombreDestinatario,
+                DireccionExacta = pedido.DireccionExacta,
+                Referencia = pedido.Referencia,
+                NombreDistrito = pedido.NombreDistrito,
+                NombreCanton = pedido.NombreCanton,
+                NombreProvincia = pedido.NombreProvincia
+            },
+
+            // Convertir las filas SQL en productos.
+            Lineas = filas.Select(f => new LineaPedidoDto
+            {
+                IdProducto = f.IdProducto,
+                NombreProducto = f.NombreProducto,
+                RutaImagen = f.RutaImagen,
+                Cantidad = f.Cantidad,
+                PrecioUnitario = f.PrecioUnitario,
+                SubtotalLinea = f.SubtotalLinea
+            }).ToList()
+        };
+
+        return confirmacion;
     }
 
     // ------------------------------------------------------------

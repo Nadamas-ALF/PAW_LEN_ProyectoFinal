@@ -107,6 +107,10 @@ builder.Services.AddScoped<IProductoServicio, ProductoServicio>();
 builder.Services.AddScoped<IFavoritoRepositorio, FavoritoRepositorio>();
 builder.Services.AddScoped<IFavoritoServicio, FavoritoServicio>();
 
+// BT-09: Catalogo de metodos de pago.
+builder.Services.AddScoped<IMetodoPagoRepositorio, MetodoPagoRepositorio>();
+builder.Services.AddScoped<IMetodoPagoServicio, MetodoPagoServicio>();
+
 // Pedidos (BT-10): controlador API -> servicio -> repositorio -> SQL Server.
 builder.Services.AddScoped<IPedidoRepositorio, PedidoRepositorio>();
 builder.Services.AddScoped<IPedidoServicio, PedidoServicio>();

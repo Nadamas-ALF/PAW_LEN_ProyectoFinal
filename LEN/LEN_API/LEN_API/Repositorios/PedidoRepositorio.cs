@@ -35,6 +35,47 @@ public class PedidoRepositorio : IPedidoRepositorio
     }
 
     // ------------------------------------------------------------
+    // BT-09. Confirmacion de compra
+    // HU-PED-004
+    // ------------------------------------------------------------
+
+    public async Task<PedidoConfirmadoDto> Confirmar(
+        int idUsuario,
+        int idDireccion,
+        int idMetodoPago,
+        decimal costoEnvio,
+        string? datoPagoSimulado)
+    {
+        var resultado = await _contexto.Database
+            .SqlQuery<PedidoConfirmadoDto>($@"
+                EXEC dbo.SP_Pedido_Confirmar
+                    @IdUsuario = {idUsuario},
+                    @IdDireccion = {idDireccion},
+                    @IdMetodoPago = {idMetodoPago},
+                    @CostoEnvio = {costoEnvio},
+                    @DatoPagoSimulado = {datoPagoSimulado}")
+            .ToListAsync();
+
+        return resultado.Single();
+    }
+
+    // ------------------------------------------------------------
+    // BT-09. HU-PED-005.
+    // Consultar confirmacion de compra.
+    // ------------------------------------------------------------
+
+    public async Task<List<ConfirmacionPedidoFilaDto>>
+        ConsultarConfirmacion(int idPedido, int idUsuario)
+    {
+        return await _contexto.Database
+            .SqlQuery<ConfirmacionPedidoFilaDto>($@"
+                EXEC dbo.SP_Pedido_ConsultarConfirmacion
+                    @IdPedido = {idPedido},
+                    @IdUsuario = {idUsuario}")
+            .ToListAsync();
+    }
+
+    // ------------------------------------------------------------
     // BT-11. Administracion
     // ------------------------------------------------------------
 

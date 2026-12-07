@@ -3,6 +3,7 @@ using LEN_API.Infraestructura;
 using LEN_API.Servicios;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Globalization;
 
 namespace LEN_API.Controllers;
 
@@ -19,10 +20,17 @@ namespace LEN_API.Controllers;
 public class PedidosController : ControllerBase
 {
     private readonly IPedidoServicio _servicio;
+    private readonly IDireccionServicio _direcciones;
+    private readonly IConfiguration _configuracion;
 
-    public PedidosController(IPedidoServicio servicio)
+    public PedidosController(
+        IPedidoServicio servicio,
+        IDireccionServicio direcciones,
+        IConfiguration configuracion)
     {
         _servicio = servicio;
+        _direcciones = direcciones;
+        _configuracion = configuracion;
     }
 
     // HU-PED-006. Cada fila trae TotalFilas para paginar (CA-2)
@@ -52,6 +60,168 @@ public class PedidosController : ControllerBase
         }
 
         return Ok(pedido);
+    }
+
+    // ------------------------------------------------------------
+    // BT-09. Confirmacion de compra
+    // HU-PED-001, HU-PED-003 y HU-PED-004
+    // ------------------------------------------------------------
+
+    [Authorize(Roles = "Cliente")]
+    [HttpPost("confirmar")]
+    public async Task<IActionResult> Confirmar(
+        [FromBody] ConfirmarPedidoDto datos)
+    {
+        // Obtener al cliente desde el JWT.
+        int idUsuario = User.IdUsuario();
+
+        // Consultar la direccion del cliente autenticado.
+        var direccion = await _direcciones.ObtenerPorId(
+            datos.IdDireccion,
+            idUsuario);
+
+        // No permitir direcciones inexistentes,
+        // inactivas o pertenecientes a otro cliente.
+        if (direccion == null ||
+            !direccion.Activo ||
+            direccion.IdUsuario != idUsuario)
+        {
+            return BadRequest(new
+            {
+                mensaje = "Seleccione una direccion de envio valida."
+            });
+        }
+
+        // La tarifa se obtiene del servidor,
+        // nunca del formulario del cliente.
+        decimal? costoEnvio = ObtenerTarifaProvincia(
+            direccion.IdProvincia);
+
+        if (!costoEnvio.HasValue)
+        {
+            return StatusCode(503, new
+            {
+                mensaje = "No hay una tarifa de envio configurada " +
+                          "para la direccion seleccionada."
+            });
+        }
+
+        // Validar el comprobante y confirmar la compra
+        // mediante el servicio existente de pedidos.
+        var resultado = await _servicio.Confirmar(
+            idUsuario,
+            datos.IdDireccion,
+            datos.IdMetodoPago,
+            costoEnvio.Value,
+            datos.DatoPagoSimulado);
+
+        return Ok(resultado);
+    }
+
+    // ------------------------------------------------------------
+    // BT-09. Obtener tarifa de envio desde la configuracion.
+    // ------------------------------------------------------------
+
+    private decimal? ObtenerTarifaProvincia(int idProvincia)
+    {
+        string? tarifaTexto = _configuracion[
+            $"Envio:TarifasPorProvincia:{idProvincia}"];
+
+        if (!decimal.TryParse(
+                tarifaTexto,
+                NumberStyles.Number,
+                CultureInfo.InvariantCulture,
+                out decimal tarifa) ||
+            tarifa < 0)
+        {
+            return null;
+        }
+
+        return tarifa;
+    }
+
+    // ------------------------------------------------------------
+    // BT-09. Consultar costo de envio.
+    // HU-PED-001 y HU-PED-004.
+    // ------------------------------------------------------------
+
+    [Authorize(Roles = "Cliente")]
+    [HttpGet("costo-envio/{idDireccion:int}")]
+    public async Task<IActionResult> ConsultarCostoEnvio(
+        int idDireccion)
+    {
+        int idUsuario = User.IdUsuario();
+
+        // Consultar la direccion del usuario autenticado.
+        var direccion = await _direcciones.ObtenerPorId(
+            idDireccion,
+            idUsuario);
+
+        if (direccion == null ||
+            !direccion.Activo ||
+            direccion.IdUsuario != idUsuario)
+        {
+            return NotFound(new
+            {
+                mensaje = "No se encontro una direccion valida."
+            });
+        }
+
+        // Consultar la tarifa configurada en LEN_API.
+        decimal? costoEnvio = ObtenerTarifaProvincia(
+            direccion.IdProvincia);
+
+        if (!costoEnvio.HasValue)
+        {
+            return StatusCode(503, new
+            {
+                mensaje = "No existe una tarifa de envio " +
+                          "configurada para esta provincia."
+            });
+        }
+
+        return Ok(new
+        {
+            costoEnvio = costoEnvio.Value
+        });
+    }
+
+    // ------------------------------------------------------------
+    // BT-09. HU-PED-005.
+    // Consultar confirmacion de compra.
+    // ------------------------------------------------------------
+
+    [Authorize(Roles = "Cliente")]
+    [HttpGet("confirmacion/{idPedido:int}")]
+    public async Task<IActionResult> ConsultarConfirmacion(
+        int idPedido)
+    {
+        // Obtener el usuario autenticado desde el JWT.
+        int idUsuario = User.IdUsuario();
+
+        if (idPedido <= 0)
+        {
+            return NotFound(new
+            {
+                mensaje = "No fue posible consultar la confirmacion."
+            });
+        }
+
+        // Consultar mediante el servicio existente.
+        var confirmacion = await _servicio.ConsultarConfirmacion(
+            idPedido,
+            idUsuario);
+
+        // No revelar si un pedido de otro cliente existe.
+        if (confirmacion == null)
+        {
+            return NotFound(new
+            {
+                mensaje = "No fue posible consultar la confirmacion."
+            });
+        }
+
+        return Ok(confirmacion);
     }
 
     // ------------------------------------------------------------

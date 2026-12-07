@@ -1,177 +1,534 @@
 @*
-Finalizar compra. Layout _LayoutPublico. Pide sesion
-Datos de Model: CheckoutViewModel, ejemplo mientras no exista SP_Checkout_ConsultarResumen
-Formulario: POST a /Checkout/Confirmar con IdDireccionSeleccionada IdMetodoPagoSeleccionado y DatoPagoSimulado
-Los campos de tarjeta transferencia y SINPE no llevan name a proposito: no se envian
-Sin direcciones registradas el boton de confirmar queda deshabilitado
+    BT-09 - Checkout, pago simulado y confirmacion.
+
+    HU-PED-001: Direcciones activas del cliente.
+    HU-PED-002: Metodos de pago (integracion pendiente).
+    HU-PED-003: Proteccion de datos sensibles.
+
+    Los productos y direcciones vienen desde LEN_API.
+
+    La confirmacion permanece deshabilitada hasta
+    integrar los servicios de pago y pedidos.
 *@
+
 @model CheckoutViewModel
+
 @{
     ViewData["Titulo"] = "Finalizar compra";
+
+    // Seleccionar la direccion principal por defecto.
+    // Si no existe, seleccionar la primera disponible.
+    var idDireccionPorDefecto = Model.Direcciones
+        .FirstOrDefault(d => d.EsPrincipal)?.IdDireccion
+        ?? Model.Direcciones.FirstOrDefault()?.IdDireccion;
+
+    var tieneMetodosPago = Model.MetodosPago.Any();
 }
 
 <div class="LenEncabezado">
     <div>
-        <h1 class="LenEncabezado-Titulo">Finalizar compra</h1>
-        <p class="LenEncabezado-Texto">Confirme su direcci&oacute;n, m&eacute;todo de pago y el resumen del pedido.</p>
+        <h1 class="LenEncabezado-Titulo">
+            Finalizar compra
+        </h1>
+
+        <p class="LenEncabezado-Texto">
+            Confirme su direcci&oacute;n, m&eacute;todo de pago
+            y el resumen del pedido.
+        </p>
     </div>
 </div>
 
 <form method="post" action="/Checkout/Confirmar">
+
     @Html.AntiForgeryToken()
 
     <div class="row g-4 g-lg-5">
 
+        <!-- COLUMNA IZQUIERDA -->
         <div class="col-lg-7">
 
+            <!-- DIRECCIONES -->
             <section class="LenBloque">
-                <h2 class="LenBloque-Titulo">Direcci&oacute;n de env&iacute;o</h2>
+
+                <h2 class="LenBloque-Titulo">
+                    Direcci&oacute;n de env&iacute;o
+                </h2>
 
                 @if (Model.TieneDirecciones)
                 {
                     @foreach (var direccion in Model.Direcciones)
                     {
                         <div class="LenSeleccion">
-                            <input type="radio" name="IdDireccionSeleccionada" id="Direccion@(direccion.IdDireccion)"
-                                   value="@direccion.IdDireccion" checked="@direccion.EsPrincipal">
+
+                            <input type="radio"
+                                   name="IdDireccionSeleccionada"
+                                   id="Direccion@(direccion.IdDireccion)"
+                                   value="@direccion.IdDireccion"
+                                   checked="@(direccion.IdDireccion == idDireccionPorDefecto)"
+                                   required />
+
                             <label for="Direccion@(direccion.IdDireccion)">
-                                <span class="fw-bold">@direccion.NombreDestinatario</span>
+
+                                <span class="fw-bold">
+                                    @direccion.NombreDestinatario
+                                </span>
+
                                 @if (direccion.EsPrincipal)
                                 {
-                                    <span class="LenBadge LenBadge--Exito ms-1">Principal</span>
+                                    <span class="LenBadge LenBadge--Exito ms-1">
+                                        Principal
+                                    </span>
                                 }
-                                <br>
+
+                                <br />
+
                                 @direccion.DireccionExacta
+
                                 <span class="LenAyuda">
-                                    @direccion.Ubicacion &middot; Tel: @direccion.TelefonoContacto
+                                    @direccion.Ubicacion
+
+                                    @if (!string.IsNullOrWhiteSpace(direccion.TelefonoContacto))
+                                    {
+                                        <text>
+                                            &middot; Tel:
+                                            @direccion.TelefonoContacto
+                                        </text>
+                                    }
                                 </span>
+
+                                @if (!string.IsNullOrWhiteSpace(direccion.Referencia))
+                                {
+                                    <span class="LenAyuda">
+                                        Referencia: @direccion.Referencia
+                                    </span>
+                                }
+
                             </label>
                         </div>
                     }
 
-                    <a class="LenEnlace LenPequeno" href="/Cliente/EditarCuenta">Agregar otra direcci&oacute;n</a>
+                    <a class="LenEnlace LenPequeno"
+                       href="/Cliente/EditarCuenta">
+                        Agregar otra direcci&oacute;n
+                    </a>
                 }
                 else
                 {
-                    <div class="LenAviso LenAviso--Aviso mt-3" role="alert">
-                        <span class="LenAviso-Icono" aria-hidden="true"><i class="bi bi-exclamation-circle"></i></span>
-                        <div class="LenAviso-Cuerpo"><p class="LenPequeno mb-0">
-                            No tiene direcciones registradas. Agregue una direcci&oacute;n desde
-                            <a class="LenEnlace" href="/Cliente/EditarCuenta">su perfil</a>
-                            para poder completar la compra.
-                        </p></div>
+                    <div class="LenAviso LenAviso--Aviso mt-3"
+                         role="alert">
+
+                        <span class="LenAviso-Icono"
+                              aria-hidden="true">
+                            <i class="bi bi-exclamation-circle"></i>
+                        </span>
+
+                        <div class="LenAviso-Cuerpo">
+                            <p class="LenPequeno mb-0">
+                                No tiene direcciones registradas.
+                                Agregue una direcci&oacute;n desde
+                                <a class="LenEnlace"
+                                   href="/Cliente/EditarCuenta">
+                                    su perfil
+                                </a>
+                                para poder completar la compra.
+                            </p>
+                        </div>
+
                     </div>
                 }
+
             </section>
 
-
+            <!-- METODOS DE PAGO -->
             <section class="LenBloque">
-                <h2 class="LenBloque-Titulo">M&eacute;todo de pago</h2>
+
+                <h2 class="LenBloque-Titulo">
+                    M&eacute;todo de pago
+                </h2>
+
                 <p class="LenAyuda mb-3">
-                    El pago es simulado para efectos del proyecto: no se realiza
-                    ning&uacute;n cobro real.
+                    El pago es simulado para efectos del proyecto.
+                    No se realiza ning&uacute;n cobro real.
                 </p>
 
-                <label class="LenSoloLectores" for="MetodoPago">M&eacute;todo de pago</label>
-                @* data-nombre le dice al JavaScript cual de los cuatro bloques mostrar *@
-                <select class="LenCampo" id="MetodoPago" name="IdMetodoPagoSeleccionado" required>
-                    <option value="">Seleccione un m&eacute;todo de pago</option>
+                @if (!tieneMetodosPago)
+                {
+                    <div class="LenAviso LenAviso--Aviso mb-3"
+                         role="status">
+
+                        <span class="LenAviso-Icono"
+                              aria-hidden="true">
+                            <i class="bi bi-info-circle"></i>
+                        </span>
+
+                        <div class="LenAviso-Cuerpo">
+                            <p class="LenPequeno mb-0">
+                                Los m&eacute;todos de pago estar&aacute;n
+                                disponibles cuando se complete
+                                su integraci&oacute;n con el servidor.
+                            </p>
+                        </div>
+
+                    </div>
+                }
+
+                <label class="LenEtiqueta" for="MetodoPago">
+                    Seleccione un m&eacute;todo de pago
+                </label>
+
+                <select class="LenCampo"
+                        id="MetodoPago"
+                        name="IdMetodoPagoSeleccionado"
+                        required
+                        disabled="@(!tieneMetodosPago)">
+
+                    <option value="">
+                        Seleccione un m&eacute;todo de pago
+                    </option>
+
                     @foreach (var metodo in Model.MetodosPago)
                     {
-                        <option value="@metodo.IdMetodoPago" data-nombre="@metodo.Nombre"
-                                selected="@(metodo.IdMetodoPago == 1)">@metodo.Nombre</option>
+                        <option value="@metodo.IdMetodoPago"
+                                data-nombre="@metodo.Nombre">
+                            @metodo.Nombre
+                        </option>
                     }
+
                 </select>
 
-                @* Lo unico que se envia de todo el bloque de pago. Lo arma el JavaScript *@
-                <input type="hidden" name="DatoPagoSimulado" value="">
+                <!-- Solo se enviara el comprobante minimo -->
+                <input type="hidden"
+                       name="DatoPagoSimulado"
+                       value="" />
 
-                @* Los cuatro bloques nacen ocultos menos el del metodo elegido. Ninguno
-                   de sus campos lleva name: no se envian, solo alimentan al JavaScript *@
-                <div class="LenPanel mt-3" data-metodo="Tarjeta">
+                <!-- TARJETA -->
+                <div class="LenPanel mt-3"
+                     data-metodo="Tarjeta"
+                     hidden>
+
                     <div class="row g-3">
+
                         <div class="col-12">
-                            <label class="LenEtiqueta" for="TarjetaNumero">N&uacute;mero de tarjeta</label>
-                            <input type="text" class="LenCampo" id="TarjetaNumero"
-                                   placeholder="0000 0000 0000 0000" maxlength="19"
-                                   inputmode="numeric" autocomplete="off">
+
+                            <label class="LenEtiqueta"
+                                   for="TarjetaNumero">
+                                N&uacute;mero de tarjeta
+                            </label>
+
+                            <input type="text"
+                                   class="LenCampo"
+                                   id="TarjetaNumero"
+                                   placeholder="0000 0000 0000 0000"
+                                   maxlength="19"
+                                   inputmode="numeric"
+                                   autocomplete="off" />
+
                         </div>
+
                         <div class="col-6">
-                            <label class="LenEtiqueta" for="TarjetaVencimiento">Vencimiento (MM/AA)</label>
-                            <input type="text" class="LenCampo" id="TarjetaVencimiento"
-                                   placeholder="MM/AA" maxlength="5" autocomplete="off">
+
+                            <label class="LenEtiqueta"
+                                   for="TarjetaVencimiento">
+                                Vencimiento (MM/AA)
+                            </label>
+
+                            <input type="text"
+                                   class="LenCampo"
+                                   id="TarjetaVencimiento"
+                                   placeholder="MM/AA"
+                                   maxlength="5"
+                                   autocomplete="off" />
+
                         </div>
+
                         <div class="col-6">
-                            <label class="LenEtiqueta" for="TarjetaCvv">CVV</label>
-                            <input type="text" class="LenCampo" id="TarjetaCvv"
-                                   placeholder="123" maxlength="4" inputmode="numeric" autocomplete="off">
+
+                            <label class="LenEtiqueta"
+                                   for="TarjetaCvv">
+                                CVV
+                            </label>
+
+                            <input type="text"
+                                   class="LenCampo"
+                                   id="TarjetaCvv"
+                                   placeholder="123"
+                                   maxlength="4"
+                                   inputmode="numeric"
+                                   autocomplete="off" />
+
                         </div>
+
                     </div>
+
                     <p class="LenAyuda mb-0 mt-3">
-                        Datos simulados: no se procesa ning&uacute;n cobro real ni se
-                        almacena la tarjeta completa.
+                        Utilice &uacute;nicamente datos ficticios.
+                        No introduzca tarjetas bancarias reales.
                     </p>
+
                 </div>
 
-                <div class="LenPanel mt-3" data-metodo="Transferencia bancaria" hidden>
-                    <p class="mb-0">Realice la transferencia simulada a la siguiente cuenta:</p>
-                    <p class="fw-bold">Banco LEN &middot; Cuenta IBAN CR05-0000-0000-0000-0000-0000</p>
-                    <label class="LenEtiqueta" for="TransferenciaReferencia">
-                        N&uacute;mero de comprobante de la transferencia
+                <!-- TRANSFERENCIA -->
+                <div class="LenPanel mt-3"
+                     data-metodo="Transferencia bancaria"
+                     hidden>
+
+                    <p class="mb-0">
+                        Registre la referencia de la
+                        transferencia simulada.
+                    </p>
+
+                    <label class="LenEtiqueta mt-3"
+                           for="TransferenciaReferencia">
+                        N&uacute;mero de comprobante
                     </label>
-                    <input type="text" class="LenCampo" id="TransferenciaReferencia"
-                           placeholder="Ej. 000123456" maxlength="50" autocomplete="off">
+
+                    <input type="text"
+                           class="LenCampo"
+                           id="TransferenciaReferencia"
+                           placeholder="Ej. 000123456"
+                           maxlength="50"
+                           autocomplete="off" />
+
                 </div>
 
-                <div class="LenPanel mt-3" data-metodo="SINPE Movil" hidden>
-                    <p class="mb-0">Realice el SINPE M&oacute;vil simulado al siguiente n&uacute;mero:</p>
-                    <p class="fw-bold">8888-8888 &middot; Tienda LEN</p>
-                    <label class="LenEtiqueta" for="SinpeTelefono">N&uacute;mero desde el que envia</label>
-                    <input type="tel" class="LenCampo" id="SinpeTelefono"
-                           placeholder="Ej. 8888-8888" maxlength="20" autocomplete="off">
+                <!-- SINPE MOVIL -->
+                <div class="LenPanel mt-3"
+                     data-metodo="SINPE Móvil"
+                     hidden>
+
+                    <p class="mb-3">
+                        Registre el tel&eacute;fono utilizado
+                        para el SINPE M&oacute;vil simulado.
+                    </p>
+
+                    <label class="LenEtiqueta"
+                           for="SinpeTelefono">
+                        N&uacute;mero de tel&eacute;fono
+                    </label>
+
+                    <input type="tel"
+                           class="LenCampo"
+                           id="SinpeTelefono"
+                           placeholder="Ej. 8888-8888"
+                           maxlength="20"
+                           autocomplete="off" />
+
                 </div>
 
-                <div class="LenAviso LenAviso--Info mt-3" data-metodo="Efectivo contra entrega" hidden>
-                    <span class="LenAviso-Icono" aria-hidden="true"><i class="bi bi-info-circle"></i></span>
-                    <div class="LenAviso-Cuerpo"><p class="LenPequeno mb-0">Pague en efectivo al recibir su pedido.</p></div>
+                <!-- EFECTIVO -->
+                <div class="LenAviso LenAviso--Info mt-3"
+                     data-metodo="Efectivo contra entrega"
+                     hidden>
+
+                    <span class="LenAviso-Icono"
+                          aria-hidden="true">
+                        <i class="bi bi-info-circle"></i>
+                    </span>
+
+                    <div class="LenAviso-Cuerpo">
+
+                        <p class="LenPequeno mb-0">
+                            Pague en efectivo al recibir
+                            su pedido.
+                        </p>
+
+                    </div>
+
                 </div>
+
             </section>
+
         </div>
 
-
+        <!-- COLUMNA DERECHA -->
         <div class="col-lg-5">
-            <div class="LenPanel">
-                <h2 class="LenBloque-Titulo">Resumen del pedido</h2>
 
+            <div class="LenPanel">
+
+                <h2 class="LenBloque-Titulo">
+                    Resumen del pedido
+                </h2>
+
+                <!-- PRODUCTOS DEL CARRITO REAL -->
                 <table class="LenTabla LenTabla--Compacta">
+
                     <tbody>
+
                         @foreach (var linea in Model.Lineas)
                         {
                             <tr>
-                                <td>@linea.NombreProducto <span class="LenAyuda d-inline">&times; @linea.Cantidad</span></td>
-                                <td class="LenTabla-Numero">@FormatoMoneda.Colones(linea.SubtotalLinea)</td>
+
+                                <td>
+                                    @linea.NombreProducto
+
+                                    <span class="LenAyuda d-inline">
+                                        &times; @linea.Cantidad
+                                    </span>
+                                </td>
+
+                                <td class="LenTabla-Numero">
+                                    @FormatoMoneda.Colones(linea.SubtotalLinea)
+                                </td>
+
                             </tr>
                         }
+
                     </tbody>
+
                 </table>
 
+                <!-- RESUMEN DE IMPORTES -->
                 <div class="mt-3">
-                    <partial name="_ResumenImportes" model="@(new ResumenImportesViewModel {
-                        Subtotal = Model.Subtotal,
-                        CostoEnvio = Model.CostoEnvio })" />
+                  
+                    <!-- COSTO DE ENVIO -->
+                    <div class="d-flex justify-content-between mb-2">
+
+                        <span>Costo de env&iacute;o</span>
+
+                        <span class="fw-bold" id="CostoEnvio">
+                            @if (Model.TieneDirecciones)
+                            {
+                                @FormatoMoneda.Colones(Model.CostoEnvio)
+                            }
+                            else
+                            {
+                                <text>Seleccione una direcci&oacute;n</text>
+                            }
+                        </span>
+
+                    </div>
+
+                    <hr />
+
+                    <!-- TOTAL DE LA COMPRA -->
+                    <div class="d-flex justify-content-between mt-3">
+
+                        <span class="fw-bold">
+                            Total
+                        </span>
+
+                        <span class="fw-bold" id="TotalCompra">
+                            @if (Model.TieneDirecciones)
+                            {
+                                @FormatoMoneda.Colones(Model.Total)
+                            }
+                            else
+                            {
+                                <text>Pendiente</text>
+                            }
+                        </span>
+
+                    </div>
+
                 </div>
 
-                @if (Model.TieneDirecciones)
-                {
-                    <button type="submit" class="LenBoton LenBoton--Principal LenBoton--Bloque mt-4">Confirmar compra</button>
-                }
-                else
-                {
-                    <button type="button" class="LenBoton LenBoton--Principal LenBoton--Bloque mt-4" disabled>Confirmar compra</button>
-                }
+                <!-- CONFIRMACION TEMPORALMENTE DESHABILITADA --> 
+                <button type="submit"
+                        class="LenBoton LenBoton--Principal LenBoton--Bloque mt-4"
+                        disabled="@(!Model.TieneDirecciones ||
+                                    !Model.MetodosPago.Any() ||
+                                    !Model.Lineas.Any() ||
+                                    Model.Lineas.Any(l => !l.Disponible))">
+                    Confirmar compra
+                </button>
 
-                <a class="LenBoton LenBoton--Secundario LenBoton--Bloque mt-2" asp-controller="Cliente" asp-action="Carrito">Volver al carrito</a>
+                <a class="LenBoton LenBoton--Secundario LenBoton--Bloque mt-2"
+                   asp-controller="Cliente"
+                   asp-action="Carrito">
+                    Volver al carrito
+                </a>
+
             </div>
+
         </div>
+
     </div>
+
 </form>
+
+                
+<script>
+    (function () {
+        const direcciones = document.querySelectorAll(
+            'input[name="IdDireccionSeleccionada"]'
+        );
+
+        const elementoEnvio = document.getElementById('CostoEnvio');
+        const elementoTotal = document.getElementById('TotalCompra');
+
+        if (!direcciones.length || !elementoEnvio || !elementoTotal)
+            return;
+
+        const subtotal = Number(
+            '@Model.Subtotal.ToString(System.Globalization.CultureInfo.InvariantCulture)'
+        );
+
+        const urlConsulta =
+            '@Url.Action("ObtenerCostoEnvioCheckout", "Cliente")';
+
+        let turnoActual = 0;
+
+        function colones(valor) {
+            return '₡' + new Intl.NumberFormat('es-CR', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            }).format(valor);
+        }
+
+        async function actualizarEnvio(idDireccion) {
+            const turno = ++turnoActual;
+
+            elementoEnvio.textContent = 'Calculando...';
+            elementoTotal.textContent = 'Calculando...';
+
+            try {
+                const respuesta = await fetch(
+                    urlConsulta + '?idDireccion=' +
+                    encodeURIComponent(idDireccion),
+                    {
+                        credentials: 'same-origin',
+                        cache: 'no-store'
+                    }
+                );
+
+                if (!respuesta.ok || respuesta.redirected)
+                    throw new Error('Error al consultar envio');
+
+                const datos = await respuesta.json();
+
+                if (turno !== turnoActual)
+                    return;
+
+                if (!Number.isFinite(datos.costoEnvio) ||
+                    datos.costoEnvio < 0)
+                    throw new Error('Tarifa invalida');
+
+                elementoEnvio.textContent =
+                    colones(datos.costoEnvio);
+
+                elementoTotal.textContent =
+                    colones(subtotal + datos.costoEnvio);
+
+            } catch (error) {
+                if (turno !== turnoActual)
+                    return;
+
+                elementoEnvio.textContent = 'No disponible';
+                elementoTotal.textContent = 'Pendiente';
+
+                console.error(
+                    'No fue posible calcular el envio.',
+                    error
+                );
+            }
+        }
+
+        direcciones.forEach(function (direccion) {
+            direccion.addEventListener('change', function () {
+                if (direccion.checked) {
+                    actualizarEnvio(direccion.value);
+                }
+            });
+        });
+    })();
+</script>

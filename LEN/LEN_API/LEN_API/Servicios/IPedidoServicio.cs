@@ -12,6 +12,27 @@ public interface IPedidoServicio
     Task<PedidoDetalleDto?> ObtenerDetalle(int idPedido, int idUsuario);
 
     // ------------------------------------------------------------
+    // BT-09. Confirmacion de compra
+    // HU-PED-003 y HU-PED-004
+    // ------------------------------------------------------------
+
+    Task<PedidoConfirmadoDto> Confirmar(
+        int idUsuario,
+        int idDireccion,
+        int idMetodoPago,
+        decimal costoEnvioCalculado,
+        string? datoPagoSimulado);
+
+    // ------------------------------------------------------------
+    // BT-09. HU-PED-005.
+    // Consultar confirmacion de compra.
+    // ------------------------------------------------------------
+
+    Task<PedidoDetalleDto?> ConsultarConfirmacion(
+        int idPedido,
+        int idUsuario);
+
+    // ------------------------------------------------------------
     // BT-11. Administracion
     // ------------------------------------------------------------
 
