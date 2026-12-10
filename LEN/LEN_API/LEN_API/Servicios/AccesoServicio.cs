@@ -17,6 +17,8 @@ public class AccesoServicio : IAccesoServicio
     private readonly OpcionesCorreo _opcionesCorreo;
     private readonly OpcionesContrasenaTemporal _opcionesTemporal;
     private readonly ColaRecuperacion _colaRecuperacion;
+    private readonly ColaCorreo _colaCorreo;
+    private readonly PlantillasCorreo _plantillas;
 
     // Hash de relleno: cuando el correo no existe se verifica contra este para que
     // responder tarde lo mismo y el tiempo no delate si la cuenta existe
@@ -30,7 +32,9 @@ public class AccesoServicio : IAccesoServicio
         IRegistroErrores registroErrores,
         IOptions<OpcionesCorreo> opcionesCorreo,
         IOptions<OpcionesContrasenaTemporal> opcionesTemporal,
-        ColaRecuperacion colaRecuperacion)
+        ColaRecuperacion colaRecuperacion,
+        ColaCorreo colaCorreo,
+        PlantillasCorreo plantillas)
     {
         _repositorio = repositorio;
         _hasher = hasher;
@@ -40,13 +44,28 @@ public class AccesoServicio : IAccesoServicio
         _opcionesCorreo = opcionesCorreo.Value;
         _opcionesTemporal = opcionesTemporal.Value;
         _colaRecuperacion = colaRecuperacion;
+        _colaCorreo = colaCorreo;
+        _plantillas = plantillas;
         _hashRelleno = hasher.HashPassword(string.Empty, Guid.NewGuid().ToString());
     }
 
     public async Task<int> Registrar(RegistroDto datos)
     {
         var hash = _hasher.HashPassword(string.Empty, datos.Contrasena);
-        return await _repositorio.Registrar(datos, hash);
+        var idUsuario = await _repositorio.Registrar(datos, hash);
+
+        // NUE-01. La cuenta ya existe: si el aviso no se puede encolar, se registra y el
+        // registro sigue valiendo
+        try
+        {
+            _colaCorreo.Encolar(_plantillas.Bienvenida(datos.Nombre.Trim(), datos.Correo.Trim()));
+        }
+        catch (Exception error)
+        {
+            await _registroErrores.Registrar(error, "api/acceso/registro", datos.Correo);
+        }
+
+        return idUsuario;
     }
 
     public async Task<SesionDto?> IniciarSesion(IniciarSesionDto datos)

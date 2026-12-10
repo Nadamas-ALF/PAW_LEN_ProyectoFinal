@@ -1,11 +1,10 @@
-
 @*
-Administración de pagos. Origen Admin/Pagos.html. Layout _LayoutAdmin.
+Administracion de pagos. Origen Admin/Pagos.html. Layout _LayoutAdmin.
 Solo Administrador.
-Solo consulta: los pagos los crea el checkout y los anula la cancelación del pedido.
+Solo consulta: los pagos los crea el checkout y los anula la cancelacion del pedido.
 Los datos se consultan mediante SP_Pago_Listar y SP_Pago_ConsultarResumen.
 Los cuatro indicadores muestran los totales generales, independientemente
-de los filtros o de la página actual.
+de los filtros o de la pagina actual.
 Los indicadores no llevan iconos.
 *@
 @model ListadoPagosViewModel
@@ -24,7 +23,7 @@ Los indicadores no llevan iconos.
 }
 
 <partial name="_Encabezado" model="@(new EncabezadoViewModel {
-    Titulo = "Administración de pagos",
+    Titulo = "Administraci&oacute;n de pagos",
     Texto = "Consulta de los pagos registrados en la tienda. Solo consulta." })" />
 
 <section class="row g-4 mb-4" aria-label="Indicadores de pagos">
@@ -56,7 +55,8 @@ Los indicadores no llevan iconos.
     </div>
 </section>
 
-<form method="get" asp-controller="Admin" asp-action="Pagos" class="LenFiltros mb-4">
+<form method="get" asp-controller="Admin" asp-action="Pagos" class="LenFiltros mb-4"
+      data-len-busqueda-viva="resultadosPagos">
     <div class="LenFiltros-Principal">
         <label class="LenEtiqueta" for="Busqueda">Buscar</label>
         <div class="LenCampoGrupo">
@@ -89,6 +89,9 @@ Los indicadores no llevan iconos.
     </button>
 </form>
 
+@* La busqueda mientras se escribe cambia solo esta caja *@
+<div id="resultadosPagos">
+
 <div class="LenPanel p-0">
     <div class="LenPanel-Cabecera">
         <h2 class="LenPanel-Titulo"><i class="bi bi-credit-card" aria-hidden="true"></i> Pagos</h2>
@@ -101,7 +104,7 @@ Los indicadores no llevan iconos.
                     <th scope="col">Factura</th>
                     <th scope="col">Pedido</th>
                     <th scope="col">Cliente</th>
-                    <th scope="col">Método</th>
+                    <th scope="col">M&eacute;todo</th>
                     <th scope="col" class="LenTabla-Numero">Monto</th>
                     <th scope="col">Fecha</th>
                     <th scope="col">Comprobante</th>
@@ -173,3 +176,5 @@ Los indicadores no llevan iconos.
     TotalPaginas = Model.TotalPaginas,
     Ruta = "/Admin/Pagos",
     Filtros = filtros })" />
+
+</div>

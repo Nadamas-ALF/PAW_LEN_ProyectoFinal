@@ -88,7 +88,6 @@ namespace LEN_Web.Controllers
             {
                 modelo.Nombre,
                 modelo.Apellido,
-                modelo.Cedula,
                 modelo.Telefono,
                 modelo.Correo,
                 modelo.Contrasena,

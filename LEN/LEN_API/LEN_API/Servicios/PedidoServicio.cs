@@ -1,4 +1,5 @@
-﻿using LEN_API.Dtos;
+﻿using System.Globalization;
+using LEN_API.Dtos;
 using LEN_API.Infraestructura;
 using LEN_API.Repositorios;
 using System.Text.RegularExpressions;
@@ -8,10 +9,49 @@ namespace LEN_API.Servicios;
 public class PedidoServicio : IPedidoServicio
 {
     private readonly IPedidoRepositorio _repositorio;
+    private readonly IDireccionServicio _direcciones;
+    private readonly IConfiguration _configuracion;
+    private readonly ColaCorreo _colaCorreo;
+    private readonly PlantillasCorreo _plantillas;
+    private readonly IRegistroErrores _registroErrores;
 
-    public PedidoServicio(IPedidoRepositorio repositorio)
+    public PedidoServicio(
+        IPedidoRepositorio repositorio,
+        IDireccionServicio direcciones,
+        IConfiguration configuracion,
+        ColaCorreo colaCorreo,
+        PlantillasCorreo plantillas,
+        IRegistroErrores registroErrores)
     {
         _repositorio = repositorio;
+        _direcciones = direcciones;
+        _configuracion = configuracion;
+        _colaCorreo = colaCorreo;
+        _plantillas = plantillas;
+        _registroErrores = registroErrores;
+    }
+
+    // ------------------------------------------------------------
+    // BT-09. Costo de envio de una direccion del cliente
+    // ------------------------------------------------------------
+
+    public async Task<(bool DireccionValida, decimal? Costo)> CalcularCostoEnvio(
+        int idDireccion,
+        int idUsuario)
+    {
+        var direccion = await _direcciones.ObtenerPorId(idDireccion, idUsuario);
+
+        if (direccion is null || !direccion.Activo || direccion.IdUsuario != idUsuario)
+            return (false, null);
+
+        string? tarifaTexto = _configuracion[
+            $"Envio:TarifasPorProvincia:{direccion.IdProvincia}"];
+
+        if (!decimal.TryParse(tarifaTexto, NumberStyles.Number,
+                CultureInfo.InvariantCulture, out decimal tarifa) || tarifa < 0)
+            return (true, null);
+
+        return (true, tarifa);
     }
 
     public async Task<List<PedidoResumenDto>> ListarPorUsuario(int idUsuario, int pagina, int tamanoPagina)
@@ -91,15 +131,15 @@ public class PedidoServicio : IPedidoServicio
         // Validaciones generales.
         if (idUsuario <= 0)
             throw new ExcepcionNegocio(
-                "El usuario no es valido.");
+                "El usuario no es válido.");
 
         if (idDireccion <= 0)
             throw new ExcepcionNegocio(
-                "Seleccione una direccion valida.");
+                "Seleccione una dirección válida.");
 
         if (costoEnvioCalculado < 0)
             throw new ExcepcionNegocio(
-                "El costo de envio no es valido.");
+                "El costo de envío no es válido.");
 
         string comprobante =
             (datoPagoSimulado ?? string.Empty).Trim();
@@ -114,7 +154,7 @@ public class PedidoServicio : IPedidoServicio
                 if (!Regex.IsMatch(comprobante, @"^\d{4}$"))
                     throw new ExcepcionNegocio(
                         "El comprobante de tarjeta debe " +
-                        "contener solo los ultimos cuatro digitos.");
+                        "contener solo los últimos cuatro dígitos.");
 
                 break;
 
@@ -124,7 +164,7 @@ public class PedidoServicio : IPedidoServicio
                     comprobante.Length > 50 ||
                     comprobante.Any(char.IsControl))
                     throw new ExcepcionNegocio(
-                        "Ingrese una referencia de transferencia valida.");
+                        "Ingrese una referencia de transferencia válida.");
 
                 break;
 
@@ -137,7 +177,7 @@ public class PedidoServicio : IPedidoServicio
 
                 if (!Regex.IsMatch(telefono, @"^\d{8}$"))
                     throw new ExcepcionNegocio(
-                        "El telefono SINPE debe tener ocho digitos.");
+                        "El teléfono SINPE debe tener ocho dígitos.");
 
                 comprobante = telefono;
                 break;
@@ -153,17 +193,22 @@ public class PedidoServicio : IPedidoServicio
 
             default:
                 throw new ExcepcionNegocio(
-                    "Seleccione un metodo de pago valido.");
+                    "Seleccione un método de pago válido.");
         }
 
         // Ejecutar el procedimiento almacenado
         // mediante el repositorio existente.
-        return await _repositorio.Confirmar(
+        var confirmado = await _repositorio.Confirmar(
             idUsuario,
             idDireccion,
             idMetodoPago,
             costoEnvioCalculado,
             idMetodoPago == 4 ? null : comprobante);
+
+        // NUE-03 y NUE-04: pago y factura en un solo aviso
+        await AvisarAlCliente(confirmado.IdPedido, _plantillas.CompraConfirmada, "api/pedidos/confirmar");
+
+        return confirmado;
     }
 
     // ------------------------------------------------------------
@@ -328,5 +373,26 @@ public class PedidoServicio : IPedidoServicio
             idPedido,
             datos.IdEstadoNuevo,
             datos.IdEstadoNuevo == EstadoCancelado ? motivo : null);
+
+        // NUE-02
+        await AvisarAlCliente(idPedido, _plantillas.CambioEstado, $"api/pedidos/{idPedido}/estado");
+    }
+
+    // Se llama despues de que el procedimiento confirmo: el pedido ya cambio. Si el aviso
+    // no se puede armar o encolar, se registra y la operacion sigue valiendo (DEC-L-13)
+    private async Task AvisarAlCliente(int idPedido, Func<PedidoAdminDetalleDto, CorreoPendiente?> plantilla, string origen)
+    {
+        try
+        {
+            var pedido = await ObtenerDetalleAdministracion(idPedido);
+            var correo = pedido is null ? null : plantilla(pedido);
+
+            if (correo is not null)
+                _colaCorreo.Encolar(correo);
+        }
+        catch (Exception error)
+        {
+            await _registroErrores.Registrar(error, origen, null);
+        }
     }
 }

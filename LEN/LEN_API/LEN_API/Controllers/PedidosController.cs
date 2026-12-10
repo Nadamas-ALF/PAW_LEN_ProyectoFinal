@@ -3,7 +3,6 @@ using LEN_API.Infraestructura;
 using LEN_API.Servicios;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using System.Globalization;
 
 namespace LEN_API.Controllers;
 
@@ -20,17 +19,10 @@ namespace LEN_API.Controllers;
 public class PedidosController : ControllerBase
 {
     private readonly IPedidoServicio _servicio;
-    private readonly IDireccionServicio _direcciones;
-    private readonly IConfiguration _configuracion;
 
-    public PedidosController(
-        IPedidoServicio servicio,
-        IDireccionServicio direcciones,
-        IConfiguration configuracion)
+    public PedidosController(IPedidoServicio servicio)
     {
         _servicio = servicio;
-        _direcciones = direcciones;
-        _configuracion = configuracion;
     }
 
     // HU-PED-006. Cada fila trae TotalFilas para paginar (CA-2)
@@ -72,72 +64,36 @@ public class PedidosController : ControllerBase
     public async Task<IActionResult> Confirmar(
         [FromBody] ConfirmarPedidoDto datos)
     {
-        // Obtener al cliente desde el JWT.
         int idUsuario = User.IdUsuario();
 
-        // Consultar la direccion del cliente autenticado.
-        var direccion = await _direcciones.ObtenerPorId(
-            datos.IdDireccion,
-            idUsuario);
+        // La tarifa sale del servidor, nunca del formulario
+        var envio = await _servicio.CalcularCostoEnvio(datos.IdDireccion, idUsuario);
 
-        // No permitir direcciones inexistentes,
-        // inactivas o pertenecientes a otro cliente.
-        if (direccion == null ||
-            !direccion.Activo ||
-            direccion.IdUsuario != idUsuario)
+        if (!envio.DireccionValida)
         {
             return BadRequest(new
             {
-                mensaje = "Seleccione una direccion de envio valida."
+                mensaje = "Seleccione una dirección de envío válida."
             });
         }
 
-        // La tarifa se obtiene del servidor,
-        // nunca del formulario del cliente.
-        decimal? costoEnvio = ObtenerTarifaProvincia(
-            direccion.IdProvincia);
-
-        if (!costoEnvio.HasValue)
+        if (envio.Costo is null)
         {
             return StatusCode(503, new
             {
-                mensaje = "No hay una tarifa de envio configurada " +
-                          "para la direccion seleccionada."
+                mensaje = "No hay una tarifa de envío configurada " +
+                          "para la dirección seleccionada."
             });
         }
 
-        // Validar el comprobante y confirmar la compra
-        // mediante el servicio existente de pedidos.
         var resultado = await _servicio.Confirmar(
             idUsuario,
             datos.IdDireccion,
             datos.IdMetodoPago,
-            costoEnvio.Value,
+            envio.Costo.Value,
             datos.DatoPagoSimulado);
 
         return Ok(resultado);
-    }
-
-    // ------------------------------------------------------------
-    // BT-09. Obtener tarifa de envio desde la configuracion.
-    // ------------------------------------------------------------
-
-    private decimal? ObtenerTarifaProvincia(int idProvincia)
-    {
-        string? tarifaTexto = _configuracion[
-            $"Envio:TarifasPorProvincia:{idProvincia}"];
-
-        if (!decimal.TryParse(
-                tarifaTexto,
-                NumberStyles.Number,
-                CultureInfo.InvariantCulture,
-                out decimal tarifa) ||
-            tarifa < 0)
-        {
-            return null;
-        }
-
-        return tarifa;
     }
 
     // ------------------------------------------------------------
@@ -150,39 +106,28 @@ public class PedidosController : ControllerBase
     public async Task<IActionResult> ConsultarCostoEnvio(
         int idDireccion)
     {
-        int idUsuario = User.IdUsuario();
+        var envio = await _servicio.CalcularCostoEnvio(idDireccion, User.IdUsuario());
 
-        // Consultar la direccion del usuario autenticado.
-        var direccion = await _direcciones.ObtenerPorId(
-            idDireccion,
-            idUsuario);
-
-        if (direccion == null ||
-            !direccion.Activo ||
-            direccion.IdUsuario != idUsuario)
+        if (!envio.DireccionValida)
         {
             return NotFound(new
             {
-                mensaje = "No se encontro una direccion valida."
+                mensaje = "No se encontró una dirección válida."
             });
         }
 
-        // Consultar la tarifa configurada en LEN_API.
-        decimal? costoEnvio = ObtenerTarifaProvincia(
-            direccion.IdProvincia);
-
-        if (!costoEnvio.HasValue)
+        if (envio.Costo is null)
         {
             return StatusCode(503, new
             {
-                mensaje = "No existe una tarifa de envio " +
+                mensaje = "No existe una tarifa de envío " +
                           "configurada para esta provincia."
             });
         }
 
         return Ok(new
         {
-            costoEnvio = costoEnvio.Value
+            costoEnvio = envio.Costo.Value
         });
     }
 
@@ -203,7 +148,7 @@ public class PedidosController : ControllerBase
         {
             return NotFound(new
             {
-                mensaje = "No fue posible consultar la confirmacion."
+                mensaje = "No fue posible consultar la confirmación."
             });
         }
 
@@ -217,7 +162,7 @@ public class PedidosController : ControllerBase
         {
             return NotFound(new
             {
-                mensaje = "No fue posible consultar la confirmacion."
+                mensaje = "No fue posible consultar la confirmación."
             });
         }
 

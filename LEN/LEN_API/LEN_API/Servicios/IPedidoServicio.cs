@@ -16,6 +16,12 @@ public interface IPedidoServicio
     // HU-PED-003 y HU-PED-004
     // ------------------------------------------------------------
 
+    // DireccionValida en falso si no existe, esta inactiva o es de otro cliente.
+    // Costo nulo si la provincia no tiene tarifa configurada
+    Task<(bool DireccionValida, decimal? Costo)> CalcularCostoEnvio(
+        int idDireccion,
+        int idUsuario);
+
     Task<PedidoConfirmadoDto> Confirmar(
         int idUsuario,
         int idDireccion,

@@ -61,7 +61,8 @@ El corazon y el Quitar son formularios POST porque cambian el favorito en la bas
 @if (Model.Variante == VarianteTarjeta.Portada)
 {
     <div class="LenProducto-Acciones">
-        @if (Model.Disponible)
+        @* Igual que en el detalle: el formulario solo para el cliente, el visitante entra primero *@
+        @if (Model.Disponible && User.IsInRole("Cliente"))
         {
             <form method="post"
                   asp-controller="Cliente"
@@ -70,11 +71,19 @@ El corazon y el Quitar son formularios POST porque cambian el favorito en la bas
 
                 <input type="hidden" name="idProducto" value="@Model.IdProducto">
                 <input type="hidden" name="cantidad" value="1">
+                <input type="hidden" name="urlRetorno" value="@Context.Request.Path">
 
                 <button type="submit" class="LenBoton LenBoton--Secundario LenBoton--Pequeno">
                     <i class="bi bi-bag-plus" aria-hidden="true"></i> Agregar
                 </button>
             </form>
+        }
+        else if (Model.Disponible && User.Identity?.IsAuthenticated != true)
+        {
+            <a class="LenBoton LenBoton--Secundario LenBoton--Pequeno"
+               asp-controller="Acceso" asp-action="IniciarSesion" asp-route-returnUrl="@urlDetalle">
+                <i class="bi bi-bag-plus" aria-hidden="true"></i> Agregar
+            </a>
         }
 
         <a class="LenBoton LenBoton--Texto LenBoton--Pequeno" href="@urlDetalle">Ver</a>

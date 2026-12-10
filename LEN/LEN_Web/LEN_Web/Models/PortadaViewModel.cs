@@ -4,6 +4,20 @@ namespace LEN_Web.Models
     {
         public List<ProductoDestacado> Destacados { get; set; } = new();
         public List<ProductoResumen> Productos { get; set; } = new();
+
+        // Comprar por categoria: las activas que tienen productos en la tienda
+        public List<CategoriaPortada> Categorias { get; set; } = new();
+    }
+
+    public class CategoriaPortada
+    {
+        public int IdCategoria { get; set; }
+        public string Nombre { get; set; } = string.Empty;
+        public int CantidadProductos { get; set; }
+
+        // La de su primer producto con foto. Sin ninguna, la tarjeta sale sin foto
+        public string? RutaImagen { get; set; }
+        public string? TextoAlternativo { get; set; }
     }
 
     public class ProductoDestacado

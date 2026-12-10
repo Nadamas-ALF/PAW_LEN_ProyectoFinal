@@ -3,6 +3,7 @@ using LEN_Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using LEN_Web.Utilidades;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace LEN_Web.Controllers
 {
@@ -140,7 +141,7 @@ namespace LEN_Web.Controllers
             if (idDireccion <= 0)
                 return BadRequest(new
                 {
-                    mensaje = "Seleccione una direccion valida."
+                    mensaje = "Seleccione una dirección válida."
                 });
 
             var resultado = await _api
@@ -150,7 +151,7 @@ namespace LEN_Web.Controllers
             if (!resultado.EsExito || resultado.Datos is null)
                 return StatusCode(502, new
                 {
-                    mensaje = "No fue posible consultar el costo de envio."
+                    mensaje = "No fue posible consultar el costo de envío."
                 });
 
             if (!resultado.Datos.TryGetValue(
@@ -158,7 +159,7 @@ namespace LEN_Web.Controllers
                 costo < 0)
                 return StatusCode(502, new
                 {
-                    mensaje = "La tarifa de envio no es valida."
+                    mensaje = "La tarifa de envío no es válida."
                 });
 
             return Json(new
@@ -366,13 +367,22 @@ namespace LEN_Web.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> AgregarAlCarrito(
             int idProducto,
-            int cantidad = 1)
+            int cantidad = 1,
+            string? urlRetorno = null)
         {
             if (idProducto < 1)
             {
                 TempData["MensajeError"] = "El producto indicado no es válido.";
-                return RedirectToAction("Catalogo", "Publico");
+                return VolverAlOrigen(urlRetorno);
             }
+            // Un numero que no cabe en int deja la cantidad en 1 por defecto y se
+            // agregaba una unidad sin avisar
+            if (!CantidadConvertida(nameof(cantidad)))
+            {
+                TempData["MensajeError"] = "La cantidad indicada no es válida.";
+                return VolverAlOrigen(urlRetorno);
+            }
+
 
             var resultado = await _api.Enviar<ResultadoCarritoApi>(
                 HttpMethod.Post,
@@ -383,7 +393,7 @@ namespace LEN_Web.Controllers
             {
                 TempData["MensajeError"] =
                     resultado.MensajeHtml ?? "No fue posible agregar el producto.";
-                return RedirectToAction("Catalogo", "Publico");
+                return VolverAlOrigen(urlRetorno);
             }
 
             if (resultado.Tipo == TipoResultadoApi.SinPermiso)
@@ -396,6 +406,27 @@ namespace LEN_Web.Controllers
                 resultado.Datos?.Mensaje ?? "Producto agregado al carrito.";
 
             return RedirectToAction(nameof(Carrito));
+        }
+
+        // Si la sesion vencio con la pagina abierta, el login devuelve aca por GET:
+        // el producto no se agrego y se dice, en vez de un 404
+        [HttpGet]
+        public IActionResult AgregarAlCarrito()
+        {
+            TempData["MensajeAviso"] =
+                "Tu sesi&oacute;n hab&iacute;a vencido y el producto no se agreg&oacute;. Vuelve a agregarlo desde el cat&aacute;logo.";
+            return RedirectToAction(nameof(Carrito));
+        }
+
+        private bool CantidadConvertida(string campo) =>
+            ModelState.GetFieldValidationState(campo) != ModelValidationState.Invalid;
+
+        private IActionResult VolverAlOrigen(string? urlRetorno)
+        {
+            if (!string.IsNullOrWhiteSpace(urlRetorno) && Url.IsLocalUrl(urlRetorno))
+                return LocalRedirect(urlRetorno);
+
+            return RedirectToAction("Catalogo", "Publico");
         }
 
         // ------------------------------------------------------------
@@ -413,6 +444,15 @@ namespace LEN_Web.Controllers
                 TempData["MensajeError"] = "El producto indicado no es válido.";
                 return RedirectToAction(nameof(Carrito));
             }
+            // Con 0 el procedimiento borra la linea, y aca no hay confirmacion: para
+            // quitar esta el boton Eliminar. Tambien cae aca un numero que no cabe en int
+            if (!CantidadConvertida(nameof(cantidad)) || cantidad < 1)
+            {
+                TempData["MensajeError"] =
+                    "La cantidad debe ser 1 o más. Para quitar el producto use Eliminar.";
+                return RedirectToAction(nameof(Carrito));
+            }
+
 
             var resultado = await _api.Enviar<ResultadoCarritoApi>(
                 HttpMethod.Put,

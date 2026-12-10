@@ -21,6 +21,11 @@ public class OpcionesCorreo
     // Enlace a la pantalla de inicio de sesion del Web, que va dentro del correo
     public string UrlInicioSesion { get; set; } = string.Empty;
 
+    // El origen del Web, sacado del enlace anterior para no configurar la misma direccion
+    // dos veces. Vacio si no hay enlace: entonces los correos van sin enlaces
+    public string UrlSitio =>
+        Uri.TryCreate(UrlInicioSesion, UriKind.Absolute, out var url) ? url.GetLeftPart(UriPartial.Authority) : string.Empty;
+
     public bool EstaConfigurado =>
         !string.IsNullOrWhiteSpace(Servidor)
         && !Contrasena.StartsWith(PrefijoPlantilla, StringComparison.Ordinal);

@@ -4,6 +4,7 @@ using LEN_Web.Models;
 using LEN_Web.Utilidades;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace LEN_Web.Controllers
 {
@@ -16,6 +17,14 @@ namespace LEN_Web.Controllers
         // HU-PRD-007 CA-1 y CA-2. El API repite las dos reglas (CA-3)
         private const long TamanoMaximoImagen = 5 * 1024 * 1024;
         private static readonly string[] ExtensionesImagen = [".jpg", ".jpeg", ".png", ".webp"];
+
+        private const string MensajeStock = "El stock debe ser un número entre 0 y 9999.";
+
+        // Un numero que no cabe en int no llega: el binder lo deja en 0 y marca el
+        // ModelState. Sin mirarlo, el producto se guardaba con stock 0 sin avisar
+        private bool StockValido(string campo, int stock) =>
+            ModelState.GetFieldValidationState(campo) != ModelValidationState.Invalid
+            && stock >= 0 && stock <= 9999;
 
         public ProductoController(IClienteApi api, IWebHostEnvironment entorno)
         {
@@ -35,8 +44,8 @@ namespace LEN_Web.Controllers
                     ? "Debe seleccionar una categoría."
                 : !modelo.Precio.HasValue || modelo.Precio.Value < 0
                     ? "El precio debe ser mayor o igual a cero."
-                : modelo.Stock < 0
-                    ? "El stock debe ser mayor o igual a cero."
+                : !StockValido(nameof(modelo.Stock), modelo.Stock)
+                    ? MensajeStock
                 : modelo.EsPiezaUnica && modelo.Stock > 1
                     ? "Un producto de pieza única no puede tener más de una unidad."
                 : null;
@@ -100,8 +109,8 @@ namespace LEN_Web.Controllers
                     ? "Debe seleccionar una categoría."
                 : !modelo.Precio.HasValue || modelo.Precio.Value < 0
                     ? "El precio debe ser mayor o igual a cero."
-                : modelo.Stock < 0
-                    ? "El stock debe ser mayor o igual a cero."
+                : !StockValido(nameof(modelo.Stock), modelo.Stock)
+                    ? MensajeStock
                 : modelo.EsPiezaUnica && modelo.Stock > 1
                     ? "Un producto de pieza única no puede tener más de una unidad."
                 : null;
@@ -196,10 +205,11 @@ namespace LEN_Web.Controllers
         public async Task<IActionResult> ActualizarStock(int id, int stock)
         {
             // Validar los datos recibidos
-            if (id < 1 || stock < 0)
+            if (id < 1 || !StockValido(nameof(stock), stock))
             {
-                TempData["MensajeError"] =
-                    "El producto o la cantidad de stock no son válidos.";
+                TempData["MensajeError"] = id < 1
+                    ? "El producto indicado no es válido."
+                    : MensajeStock;
 
                 return RedirectToAction("Productos", "Admin");
             }

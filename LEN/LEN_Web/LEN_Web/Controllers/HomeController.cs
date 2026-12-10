@@ -21,13 +21,15 @@ namespace LEN_Web.Controllers
             _api = api;
         }
 
-        // BT-05. HU-PUB-001. Publica (CA-1). Las tres imagenes de marca son fijas
+        // Cuantas tarjetas lleva Comprar por categoria
+        private const int CategoriasEnPortada = 4;
+
+        // BT-05. HU-PUB-001. Publica (CA-1). Las dos imagenes de marca son fijas
         // del sitio y siguen saliendo de wwwroot/imagenes
         public async Task<IActionResult> Index()
         {
             ViewData["ImagenMarca"] = DatosEjemplo.Imagen(_entorno, "marca-hero.jpeg");
-            ViewData["ImagenColeccionCharms"] = DatosEjemplo.Imagen(_entorno, "coleccion-charms.jpeg");
-            ViewData["ImagenColeccionLen"] = DatosEjemplo.Imagen(_entorno, "coleccion-len.jpeg");
+            ViewData["ImagenHechoAMano"] = DatosEjemplo.Imagen(_entorno, "marca-hecho-a-mano.jpeg");
 
             var seleccion = await _api.Obtener<List<ProductoResumen>>(
                 $"productos/catalogo?pagina=1&tamanoPagina={ProductosEnPortada}");
@@ -45,8 +47,47 @@ namespace LEN_Web.Controllers
             return View(new PortadaViewModel
             {
                 Destacados = destacados.EsExito && destacados.Datos is not null ? destacados.Datos : new(),
-                Productos = seleccion.Datos
+                Productos = seleccion.Datos,
+                Categorias = await CategoriasParaPortada()
             });
+        }
+
+        // Igual que los destacados: si algo falla la seccion no sale y la portada sigue.
+        // Una consulta al catalogo por categoria, en paralelo, para sacar su foto y su total
+        private async Task<List<CategoriaPortada>> CategoriasParaPortada()
+        {
+            var activas = await _api.Obtener<List<CategoriaAdmin>>("categorias/activas");
+
+            if (!activas.EsExito || activas.Datos is null)
+                return new();
+
+            var consultas = activas.Datos.Select(async categoria =>
+            {
+                var productos = await _api.Obtener<List<ProductoResumen>>(
+                    $"productos/catalogo?idCategoria={categoria.IdCategoria}&pagina=1&tamanoPagina=12");
+
+                if (!productos.EsExito || productos.Datos is null || productos.Datos.Count == 0)
+                    return null;
+
+                var conFoto = productos.Datos.FirstOrDefault(p => p.RutaImagen is not null);
+
+                return new CategoriaPortada
+                {
+                    IdCategoria = categoria.IdCategoria,
+                    Nombre = categoria.Nombre,
+                    CantidadProductos = productos.Datos[0].TotalFilas,
+                    RutaImagen = conFoto?.RutaImagen,
+                    TextoAlternativo = conFoto?.TextoAlternativo ?? conFoto?.NombreProducto
+                };
+            });
+
+            var categorias = await Task.WhenAll(consultas);
+
+            return categorias
+                .Where(c => c is not null)
+                .Select(c => c!)
+                .Take(CategoriasEnPortada)
+                .ToList();
         }
 
         // Lo llama UseStatusCodePagesWithReExecute con el codigo que ya traia la respuesta.

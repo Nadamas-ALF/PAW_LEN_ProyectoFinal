@@ -18,12 +18,12 @@ public class ServicioCorreo : IServicioCorreo
         _log = log;
     }
 
-    public async Task Enviar(string destino, string asunto, string cuerpo)
+    public async Task Enviar(string destino, string asunto, string cuerpo, string? cuerpoHtml = null)
     {
         if (!_opciones.EstaConfigurado)
         {
-            // Sin cuenta de envio solo se tolera en desarrollo. Escribe el cuerpo, que lleva
-            // la contrasena temporal, y es la unica excepcion a no ponerla en un log (DEC-L-03)
+            // Sin cuenta de envio solo se tolera en desarrollo. Escribe el cuerpo en texto, que
+            // puede llevar la contrasena temporal: es la unica excepcion a no ponerla en un log (DEC-L-03)
             if (!_entorno.IsDevelopment())
                 throw new InvalidOperationException("Falta configurar la seccion Correo.");
 
@@ -39,6 +39,10 @@ public class ServicioCorreo : IServicioCorreo
             BodyEncoding = Encoding.UTF8,
             SubjectEncoding = Encoding.UTF8
         };
+
+        // el texto plano queda como cuerpo principal y el HTML como alternativa
+        if (!string.IsNullOrEmpty(cuerpoHtml))
+            mensaje.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(cuerpoHtml, Encoding.UTF8, "text/html"));
 
         using var cliente = new SmtpClient(_opciones.Servidor, _opciones.Puerto)
         {

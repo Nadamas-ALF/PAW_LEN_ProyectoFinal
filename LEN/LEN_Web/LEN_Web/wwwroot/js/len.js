@@ -647,8 +647,95 @@
 
 
     // ----------------------------------------------------------------
-    // 7. Lo que espera endpoint
+    // 7. Confirmacion de acciones sin vuelta atras
     // ----------------------------------------------------------------
+
+    // Condiciones para los formularios que solo confirman en ciertos casos.
+    // El nombre sale de data-confirmar-si
+    var CONDICIONES = {
+        // para el boton que activa en vez de desactivar: comparte formulario con el que
+        // si confirma y la vista lo marca asi segun el estado del registro
+        nunca: function () {
+            return false;
+        },
+        // el estado 4 es Cancelado, igual que en motivoDeCancelacion
+        pedidoCancelado: function (formulario) {
+            var estado = formulario.querySelector('#IdEstadoNuevo');
+            return !!estado && estado.value === '4';
+        },
+        // defaultChecked es como llego la casilla: confirma al apagar una cuenta activa
+        cuentaDesactivada: function (formulario) {
+            var casilla = formulario.querySelector('#Activo');
+            return !!casilla && casilla.defaultChecked && !casilla.checked;
+        }
+    };
+
+    // Los textos salen de atributos y se pintan con textContent, asi un nombre de
+    // producto con signos raros no se interpreta como HTML
+    function confirmarAcciones() {
+        var modal = document.getElementById('ConfirmarAccion');
+        var boton = document.getElementById('BotonConfirmarAccion');
+
+        if (!modal || !boton) {
+            return;
+        }
+
+        var pendiente = null;
+
+        function llenarCuerpo(texto, nombre) {
+            var cuerpo = modal.querySelector('.modal-body p');
+            var partes = texto.split('{nombre}');
+
+            cuerpo.textContent = '';
+            cuerpo.appendChild(document.createTextNode(partes[0]));
+
+            for (var i = 1; i < partes.length; i++) {
+                var negrita = document.createElement('strong');
+                negrita.textContent = nombre;
+                cuerpo.appendChild(negrita);
+                cuerpo.appendChild(document.createTextNode(partes[i]));
+            }
+        }
+
+        document.addEventListener('submit', function (evento) {
+            var formulario = evento.target;
+
+            if (!formulario.hasAttribute || !formulario.hasAttribute('data-confirmar-titulo')) {
+                return;
+            }
+
+            var condicion = formulario.getAttribute('data-confirmar-si');
+
+            if (condicion && !(CONDICIONES[condicion] && CONDICIONES[condicion](formulario))) {
+                return;
+            }
+
+            evento.preventDefault();
+            pendiente = formulario;
+
+            modal.querySelector('.modal-title').textContent = formulario.getAttribute('data-confirmar-titulo');
+            llenarCuerpo(formulario.getAttribute('data-confirmar-cuerpo') || '',
+                formulario.getAttribute('data-confirmar-nombre') || '');
+            boton.textContent = formulario.getAttribute('data-confirmar-boton') || 'Confirmar';
+
+            bootstrap.Modal.getOrCreateInstance(modal).show();
+        });
+
+        boton.addEventListener('click', function () {
+            var formulario = pendiente;
+            pendiente = null;
+            bootstrap.Modal.getOrCreateInstance(modal).hide();
+
+            // submit() no dispara el evento de nuevo, asi que no vuelve a preguntar
+            if (formulario) {
+                formulario.submit();
+            }
+        });
+
+        modal.addEventListener('hidden.bs.modal', function () {
+            pendiente = null;
+        });
+    }
 
 
     // ----------------------------------------------------------------
@@ -720,32 +807,81 @@
     }
 
     // ----------------------------------------------------------------
-    // 10. Busqueda mientras se escribe
+    // 10. Filtros que se aplican solos
     // ----------------------------------------------------------------
 
     // El formulario GET lleva data-len-busqueda-viva con el id de la caja de
     // resultados. Se pide la misma pantalla que pediria el boton y solo se
-    // cambia esa caja, asi el campo no pierde el foco. Filtra el servidor
+    // cambia esa caja, asi el campo no pierde el foco. Filtra el servidor.
+    // El texto espera a que se deje de escribir, un desplegable se aplica al
+    // elegir y una fecha cuando esta completa
+    function fechaIncompleta(campo) {
+        // Al teclear el anio, el navegador ya da por buena la fecha 0002-...
+        return campo.value !== '' && parseInt(campo.value.substring(0, 4), 10) < 1900;
+    }
+
+    function ocultarBotonFiltrar(formulario) {
+        var boton = formulario.querySelector('button[type="submit"]');
+
+        if (boton) {
+            boton.classList.add('d-none');
+        }
+    }
+
     function busquedaViva() {
         var formulario = document.querySelector('form[data-len-busqueda-viva]');
 
-        if (!formulario || !window.fetch || !window.DOMParser) {
+        if (!formulario || !window.fetch || !window.DOMParser || !window.URLSearchParams) {
             return;
         }
 
         var id = formulario.getAttribute('data-len-busqueda-viva');
-        var campo = formulario.querySelector('input[name="busqueda"]');
+        var caja = document.getElementById(id);
 
-        if (!campo || !document.getElementById(id)) {
+        if (!caja) {
             return;
         }
 
         var espera = null;
         var turno = 0;
-        var anterior = campo.value.trim();
+
+        function consulta() {
+            var parametros = new URLSearchParams();
+
+            new FormData(formulario).forEach(function (valor, nombre) {
+                parametros.append(nombre, typeof valor === 'string' ? valor.trim() : valor);
+            });
+
+            return parametros.toString();
+        }
+
+        var anterior = consulta();
+
+        // El aviso de un filtro rechazado lo pinta el layout, fuera de la caja:
+        // si no se trae, el TempData se gasta en esta respuesta y no se ve nunca
+        function cambiarAvisos(documento) {
+            var contenido = document.getElementById('contenido');
+
+            if (!contenido) {
+                return;
+            }
+
+            Array.prototype.forEach.call(contenido.querySelectorAll('[data-len-avisos]'), function (viejo) {
+                viejo.remove();
+            });
+
+            var nuevos = documento.querySelector('[data-len-avisos]');
+
+            if (nuevos) {
+                contenido.insertBefore(document.importNode(nuevos, true), contenido.firstChild);
+            }
+        }
 
         function buscar() {
-            var texto = campo.value.trim();
+            window.clearTimeout(espera);
+            espera = null;
+
+            var texto = consulta();
 
             if (texto === anterior) {
                 return;
@@ -754,10 +890,11 @@
             anterior = texto;
 
             var direccion = new URL(formulario.action, window.location.href);
-            direccion.search = new URLSearchParams(new FormData(formulario)).toString();
+            direccion.search = texto;
 
             // si llega tarde la respuesta de una busqueda vieja, se descarta
             var miTurno = ++turno;
+            caja.setAttribute('aria-busy', 'true');
 
             fetch(direccion.toString(), { credentials: 'same-origin' })
                 .then(function (respuesta) {
@@ -772,13 +909,16 @@
                         return;
                     }
 
-                    var nuevo = new DOMParser().parseFromString(html, 'text/html').getElementById(id);
+                    var documento = new DOMParser().parseFromString(html, 'text/html');
+                    var nuevo = documento.getElementById(id);
 
                     if (!nuevo) {
                         throw new Error('sin resultados');
                     }
 
-                    document.getElementById(id).innerHTML = nuevo.innerHTML;
+                    caja.innerHTML = nuevo.innerHTML;
+                    caja.removeAttribute('aria-busy');
+                    cambiarAvisos(documento);
                     window.history.replaceState(null, '', direccion.toString());
                 })
                 .catch(function () {
@@ -789,15 +929,34 @@
                 });
         }
 
-        campo.addEventListener('input', function () {
+        function programar(milisegundos) {
             window.clearTimeout(espera);
-            espera = window.setTimeout(buscar, 300);
+            espera = window.setTimeout(buscar, milisegundos);
+        }
+
+        Array.prototype.forEach.call(formulario.elements, function (campo) {
+            if (campo.tagName === 'SELECT') {
+                campo.addEventListener('change', buscar);
+            } else if (campo.type === 'date') {
+                campo.addEventListener('change', function () {
+                    if (!fechaIncompleta(campo)) {
+                        programar(600);
+                    }
+                });
+            } else if (campo.type === 'text' || campo.type === 'search') {
+                campo.addEventListener('input', function () {
+                    programar(300);
+                });
+            }
         });
 
-        formulario.addEventListener('submit', function () {
-            window.clearTimeout(espera);
-            turno++;
+        // Enter en el texto tambien filtra sin recargar
+        formulario.addEventListener('submit', function (evento) {
+            evento.preventDefault();
+            buscar();
         });
+
+        ocultarBotonFiltrar(formulario);
     }
 
     // ----------------------------------------------------------------
@@ -827,6 +986,371 @@
     }
 
     // ----------------------------------------------------------------
+    // 12. Cantidad del carrito que se guarda sola
+    // ----------------------------------------------------------------
+
+    // Sin boton de actualizar: el formulario sale un rato despues del ultimo
+    // cambio, para que escribir 12 no mande primero un 1. Si la cantidad no
+    // alcanza el stock, el que avisa es el servidor, en pantalla
+    function cantidadAutomatica() {
+        var formularios = document.querySelectorAll('form[data-len-autoenvio]');
+
+        Array.prototype.forEach.call(formularios, function (formulario) {
+            var campo = formulario.querySelector('input[name="cantidad"]');
+
+            if (!campo) {
+                return;
+            }
+
+            var espera = null;
+            var enviado = false;
+
+            function enviar() {
+                clearTimeout(espera);
+                espera = null;
+
+                // Vacio o igual al que ya estaba no se manda
+                if (enviado || campo.value.trim() === '' || campo.value === campo.defaultValue) {
+                    return;
+                }
+
+                enviado = true;
+                campo.readOnly = true;
+                formulario.setAttribute('aria-busy', 'true');
+                formulario.submit();
+            }
+
+            function programar() {
+                clearTimeout(espera);
+                espera = setTimeout(enviar, 800);
+            }
+
+            campo.addEventListener('input', programar);
+            campo.addEventListener('change', programar);
+
+            // Con Enter el navegador ya lo manda: que el temporizador no lo repita
+            formulario.addEventListener('submit', function () {
+                clearTimeout(espera);
+                espera = null;
+                enviado = true;
+            });
+
+            // Al salir del campo no hace falta esperar
+            campo.addEventListener('blur', function () {
+                if (espera) {
+                    enviar();
+                }
+            });
+        });
+    }
+
+    // ----------------------------------------------------------------
+    // 13. Exportar el reporte de ventas a PDF (HU-REP-004)
+    // ----------------------------------------------------------------
+
+    // Los colores son los tokens de len.css. Los bordes con transparencia van
+    // ya mezclados sobre blanco, porque el PDF no los compone igual
+    var PDF_COLOR = {
+        tinta: '#29272B',
+        suave: '#68656B',
+        frambuesa: '#DF4661',
+        borde: '#E1E1E1',
+        bordeMarcado: '#CCCBCC'
+    };
+
+    // Ancho util de una carta con margenes de 48
+    var PDF_ANCHO = 516;
+
+    function cargarScript(url) {
+        return new Promise(function (resolver, rechazar) {
+            if (window.pdfMake) {
+                resolver();
+                return;
+            }
+
+            var script = document.createElement('script');
+            script.src = url;
+            script.onload = function () { resolver(); };
+            script.onerror = function () { rechazar(new Error('pdfmake')); };
+            document.head.appendChild(script);
+        });
+    }
+
+    // DM Sans e Instrument Serif no traen el signo de colon: en el PDF saldria
+    // en blanco, asi que el monto va con el codigo de la moneda. Los espacios
+    // duros evitan que un monto se parta en dos lineas
+    function montoPdf(texto) {
+        return String(texto).replace('\u20A1', 'CRC ').replace(/ /g, '\u00A0');
+    }
+
+    function dosDigitos(numero) {
+        return (numero < 10 ? '0' : '') + numero;
+    }
+
+    function ahoraPdf() {
+        var d = new Date();
+        return dosDigitos(d.getDate()) + '/' + dosDigitos(d.getMonth() + 1) + '/' + d.getFullYear() +
+            ' ' + dosDigitos(d.getHours()) + ':' + dosDigitos(d.getMinutes());
+    }
+
+    // Igual que LenTabla: linea marcada bajo el encabezado, finas entre filas
+    // y sin lineas verticales
+    var PDF_TABLA = {
+        hLineWidth: function (i) {
+            if (i === 0) {
+                return 0;
+            }
+            return i === 1 ? 1 : 0.5;
+        },
+        hLineColor: function (i) {
+            return i === 1 ? PDF_COLOR.bordeMarcado : PDF_COLOR.borde;
+        },
+        vLineWidth: function () { return 0; },
+        paddingLeft: function (i) { return i === 0 ? 0 : 8; },
+        paddingRight: function (i, nodo) { return i === nodo.table.widths.length - 1 ? 0 : 8; },
+        paddingTop: function () { return 6; },
+        paddingBottom: function () { return 6; }
+    };
+
+    function celdaEncabezado(texto, alineacion) {
+        return { text: texto.toUpperCase(), style: 'encabezadoTabla', alignment: alineacion || 'left' };
+    }
+
+    function tablaPdf(anchos, encabezados, filas) {
+        return {
+            table: {
+                headerRows: 1,
+                dontBreakRows: true,
+                widths: anchos,
+                body: [encabezados].concat(filas)
+            },
+            layout: PDF_TABLA
+        };
+    }
+
+    function seccionPdf(titulo, cuerpo, vacio) {
+        return [
+            { text: titulo, style: 'seccion', headlineLevel: 1 },
+            cuerpo || { text: vacio, color: PDF_COLOR.suave }
+        ];
+    }
+
+    // El total vendido lleva mas ancho: es el monto mas largo de los cuatro
+    var PDF_ANCHO_TOTAL = 160;
+    var PDF_ANCHO_INDICADOR = (PDF_ANCHO - PDF_ANCHO_TOTAL - 3 * 14) / 3;
+
+    function indicadorPdf(rotulo, valor, marca) {
+        var ancho = marca ? PDF_ANCHO_TOTAL : PDF_ANCHO_INDICADOR;
+        return {
+            width: ancho,
+            stack: [
+                {
+                    canvas: [{
+                        type: 'line', x1: 0, y1: 0, x2: ancho, y2: 0,
+                        lineWidth: marca ? 2 : 1,
+                        lineColor: marca ? PDF_COLOR.frambuesa : PDF_COLOR.bordeMarcado
+                    }]
+                },
+                { text: rotulo.toUpperCase(), style: 'rotulo', margin: [0, 8, 0, 4] },
+                { text: valor, fontSize: 14, bold: true }
+            ]
+        };
+    }
+
+    function documentoReporte(datos) {
+        var rango = 'Del ' + datos.desde + ' al ' + datos.hasta;
+
+        var dias = datos.dias.length === 0 ? null : tablaPdf(
+            ['*', 70, 120],
+            [celdaEncabezado('Fecha'), celdaEncabezado('Pedidos', 'center'), celdaEncabezado('Total', 'right')],
+            datos.dias.map(function (d) {
+                return [d.fecha, { text: d.pedidos, alignment: 'center' }, { text: montoPdf(d.total), alignment: 'right' }];
+            }));
+
+        var productos = datos.productos.length === 0 ? null : tablaPdf(
+            ['*', 110, 60, 110],
+            [celdaEncabezado('Producto'), celdaEncabezado('Categor\u00EDa'),
+                celdaEncabezado('Unidades', 'center'), celdaEncabezado('Total', 'right')],
+            datos.productos.map(function (p) {
+                return [p.nombre, { text: p.categoria, color: PDF_COLOR.suave },
+                    { text: p.unidades, alignment: 'center' }, { text: montoPdf(p.total), alignment: 'right' }];
+            }));
+
+        return {
+            pageSize: 'LETTER',
+            pageMargins: [48, 56, 48, 56],
+            info: {
+                title: 'Reporte de ventas - ' + rango,
+                author: 'LEN Accessories',
+                subject: 'Reporte de ventas'
+            },
+            defaultStyle: { font: 'DMSans', fontSize: 9.5, color: PDF_COLOR.tinta, lineHeight: 1.2 },
+
+            // La franja de marca arriba de cada hoja
+            background: function (pagina, tamano) {
+                return { canvas: [{ type: 'rect', x: 0, y: 0, w: tamano.width, h: 6, color: PDF_COLOR.frambuesa }] };
+            },
+
+            header: function (pagina) {
+                if (pagina === 1) {
+                    return null;
+                }
+                return { text: 'Reporte de ventas \u00B7 ' + rango, fontSize: 8, color: PDF_COLOR.suave, margin: [48, 26, 48, 0] };
+            },
+
+            footer: function (pagina, total) {
+                return {
+                    columns: [
+                        { text: 'LEN Accessories \u00B7 Bisuter\u00EDa artesanal' },
+                        { text: 'P\u00E1gina ' + pagina + ' de ' + total, alignment: 'right' }
+                    ],
+                    fontSize: 8,
+                    color: PDF_COLOR.suave,
+                    margin: [48, 20, 48, 0]
+                };
+            },
+
+            // Un titulo de seccion no se queda solo al pie de la hoja
+            pageBreakBefore: function (nodo, siguientes) {
+                return nodo.headlineLevel === 1 && siguientes.length === 0;
+            },
+
+            content: [
+                {
+                    columns: [
+                        { text: 'LEN Accessories', font: 'InstrumentSerif', fontSize: 28, color: PDF_COLOR.frambuesa, width: '*' },
+                        {
+                            width: 'auto',
+                            margin: [0, 6, 0, 0],
+                            stack: [
+                                { text: 'REPORTE DE VENTAS', style: 'rotulo', alignment: 'right' },
+                                { text: 'Generado el ' + ahoraPdf(), fontSize: 8, color: PDF_COLOR.suave, alignment: 'right', margin: [0, 3, 0, 0] }
+                            ]
+                        }
+                    ]
+                },
+                { canvas: [{ type: 'line', x1: 0, y1: 0, x2: PDF_ANCHO, y2: 0, lineWidth: 1, lineColor: PDF_COLOR.bordeMarcado }], margin: [0, 10, 0, 0] },
+                { text: rango, style: 'titulo', margin: [0, 18, 0, 3] },
+                {
+                    text: 'Cuentan los pedidos pagados, en preparaci\u00F3n y entregados. Los cancelados no suman.',
+                    color: PDF_COLOR.suave,
+                    margin: [0, 0, 0, 20]
+                },
+                {
+                    columns: [
+                        indicadorPdf('Total vendido', montoPdf(datos.resumen.total), true),
+                        indicadorPdf('Pedidos', datos.resumen.pedidos),
+                        indicadorPdf('Ticket promedio', montoPdf(datos.resumen.ticket)),
+                        indicadorPdf('Unidades vendidas', datos.resumen.unidades)
+                    ],
+                    columnGap: 14
+                },
+                seccionPdf('Ventas por d\u00EDa', dias, 'No hay ventas registradas en el rango elegido.'),
+                seccionPdf('Productos m\u00E1s vendidos', productos, 'No hay productos vendidos en el rango elegido.')
+            ],
+
+            styles: {
+                titulo: { fontSize: 18, bold: true },
+                rotulo: { fontSize: 7.5, bold: true, color: PDF_COLOR.suave, characterSpacing: 1 },
+                seccion: { fontSize: 12, bold: true, margin: [0, 26, 0, 8] },
+                encabezadoTabla: { fontSize: 7.5, bold: true, color: PDF_COLOR.suave, characterSpacing: 0.8 }
+            }
+        };
+    }
+
+    function exportarPdf() {
+        var boton = document.querySelector('[data-len-exportar-pdf]');
+
+        if (!boton) {
+            return;
+        }
+
+        boton.addEventListener('click', function () {
+            var origen = document.getElementById(boton.getAttribute('data-len-exportar-pdf'));
+
+            if (!origen || boton.disabled) {
+                return;
+            }
+
+            // pdfmake solo baja fuentes por URL absoluta
+            var fuentes = new URL(boton.getAttribute('data-len-fuentes'), window.location.href).href;
+            var datos = JSON.parse(origen.textContent);
+
+            boton.disabled = true;
+            boton.setAttribute('aria-busy', 'true');
+
+            // pdfmake pesa un mega: se baja la primera vez que se pide
+            cargarScript(boton.getAttribute('data-len-pdfmake'))
+                .then(function () {
+                    window.pdfMake.addFonts({
+                        DMSans: {
+                            normal: fuentes + 'fonts-0.ttf',
+                            bold: fuentes + 'fonts-2.ttf',
+                            italics: fuentes + 'fonts-0.ttf',
+                            bolditalics: fuentes + 'fonts-2.ttf'
+                        },
+                        InstrumentSerif: {
+                            normal: fuentes + 'fonts-4.ttf',
+                            bold: fuentes + 'fonts-4.ttf',
+                            italics: fuentes + 'fonts-4.ttf',
+                            bolditalics: fuentes + 'fonts-4.ttf'
+                        }
+                    });
+
+                    return window.pdfMake.createPdf(documentoReporte(datos)).download(datos.archivo);
+                })
+                .catch(function () {
+                    avisar('No se pudo generar el PDF. Int&eacute;ntelo de nuevo en un momento.');
+                })
+                .then(function () {
+                    boton.disabled = false;
+                    boton.removeAttribute('aria-busy');
+                });
+        });
+    }
+
+    // ----------------------------------------------------------------
+    // 14. Filtros que recargan la pantalla solos
+    // ----------------------------------------------------------------
+
+    // Para las pantallas sin caja de resultados que cambiar (el anio del
+    // tablero, las fechas del reporte): se manda el formulario normal en cuanto
+    // los filtros estan completos. Una fecha vacia espera a que la llenen
+    function filtroAutomatico() {
+        var formularios = document.querySelectorAll('form[data-len-filtro-automatico]');
+
+        Array.prototype.forEach.call(formularios, function (formulario) {
+            var espera = null;
+            var fechas = formulario.querySelectorAll('input[type="date"]');
+
+            function enviar() {
+                window.clearTimeout(espera);
+
+                var completas = Array.prototype.every.call(fechas, function (campo) {
+                    return campo.value !== '' && !fechaIncompleta(campo);
+                });
+
+                if (completas) {
+                    formulario.submit();
+                }
+            }
+
+            Array.prototype.forEach.call(formulario.elements, function (campo) {
+                if (campo.tagName === 'SELECT') {
+                    campo.addEventListener('change', enviar);
+                } else if (campo.type === 'date') {
+                    campo.addEventListener('change', function () {
+                        window.clearTimeout(espera);
+                        espera = window.setTimeout(enviar, 600);
+                    });
+                }
+            });
+
+            ocultarBotonFiltrar(formulario);
+        });
+    }
+
+    // ----------------------------------------------------------------
 
     document.addEventListener('DOMContentLoaded', function () {
         contrasenasVisibles();
@@ -835,12 +1359,13 @@
         motivoDeCancelacion();
         visorDeImagenes();
         cascadaDeUbicacion();
-        if (typeof confirmarAcciones === 'function') {
-            confirmarAcciones();
-        }
+        confirmarAcciones();
         galeriaDeProducto();
         pestanasEnLaDireccion();
         busquedaViva();
         topePiezaUnica();
+        cantidadAutomatica();
+        exportarPdf();
+        filtroAutomatico();
     });
 })();

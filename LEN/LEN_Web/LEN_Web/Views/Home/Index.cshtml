@@ -1,7 +1,8 @@
 @*
 Portada de la tienda. Layout _LayoutPublico. Publica sin sesion
-Datos de Model: PortadaViewModel, ejemplo mientras no existen SP_Producto_ListarDestacados y SP_Catalogo_Listar
-Las colecciones de la seccion 4 estan fijas, no salen de la base
+Orden: entrada de marca, destacados, comprar por categoria, la seleccion de productos y el bloque de marca
+Destacados, categorias y productos salen del API. Las dos fotos de marca son fijas de wwwroot/imagenes
+Las fotos de marca y de destacados se ven enteras: los cuadros no las recortan (DEC-L-21)
 *@
 @model LEN_Web.Models.PortadaViewModel
 @{
@@ -23,7 +24,7 @@ Las colecciones de la seccion 4 estan fijas, no salen de la base
             <div class="col-lg-6">
                 @if (ViewData["ImagenMarca"] is string imagenMarca)
                 {
-                    <div class="LenMarcador">
+                    <div class="LenMarcador LenMarcador--Entera">
                         <img src="~/imagenes/@imagenMarca" alt="Charms y accesorios LEN Accessories">
                     </div>
                 }
@@ -42,7 +43,7 @@ Las colecciones de la seccion 4 estan fijas, no salen de la base
     <section class="LenSeccion LenSeccion--Alterna">
         <div class="container-lg">
 
-            <div id="CarruselDestacados" class="carousel slide" data-bs-ride="carousel"
+            <div id="CarruselDestacados" class="carousel slide LenDestacados" data-bs-ride="carousel"
                  aria-roledescription="carousel" aria-label="Productos destacados">
                 <div class="carousel-inner">
 
@@ -51,8 +52,8 @@ Las colecciones de la seccion 4 estan fijas, no salen de la base
                         var destacado = Model.Destacados[i];
                         <div class="carousel-item @(i == 0 ? "active" : "")">
                             <div class="row g-0 align-items-center">
-                                <div class="col-md-7">
-                                    <div class="LenMarcador LenMarcador--Horizontal">
+                                <div class="col-md-5">
+                                    <div class="LenMarcador LenDestacado-Foto">
                                         @if (destacado.RutaImagen is not null)
                                         {
                                             <img src="~/imagenes/@destacado.RutaImagen" alt="@(destacado.TextoAlternativo ?? destacado.NombreProducto)">
@@ -63,7 +64,7 @@ Las colecciones de la seccion 4 estan fijas, no salen de la base
                                         }
                                     </div>
                                 </div>
-                                <div class="col-md-5 LenDestacado-Texto">
+                                <div class="col-md-7 LenDestacado-Texto">
                                     <span class="LenRotulo">@destacado.NombreCategoria</span>
                                     <h2 class="LenTitular mt-2">@destacado.NombreProducto</h2>
                                     <p class="LenPrecio LenPrecio--Grande mt-2">@FormatoMoneda.Colones(destacado.Precio)</p>
@@ -86,6 +87,41 @@ Las colecciones de la seccion 4 estan fijas, no salen de la base
                         <span class="LenSoloLectores">Producto siguiente</span>
                     </button>
                 </div>
+            </div>
+        </div>
+    </section>
+}
+
+
+@if (Model.Categorias.Any())
+{
+    <section class="LenSeccion pb-0">
+        <div class="container-lg">
+            <div class="LenSeccion-Encabezado">
+                <div>
+                    <h2 class="LenTitular LenSeccion-Titulo">Comprar por categor&iacute;a</h2>
+                    <p class="LenTexto LenTexto--Guia mb-0">Elija por d&oacute;nde empezar.</p>
+                </div>
+            </div>
+
+            <div class="row row-cols-2 row-cols-md-4 g-3 g-lg-4">
+                @foreach (var categoria in Model.Categorias)
+                {
+                    <div class="col">
+                        <a class="LenCategoriaTarjeta" href="/Publico/Catalogo?idCategoria=@categoria.IdCategoria">
+                            <div class="LenMarcador LenMarcador--Vertical">
+                                @if (categoria.RutaImagen is not null)
+                                {
+                                    <img src="~/imagenes/@categoria.RutaImagen" alt="" loading="lazy">
+                                }
+                            </div>
+                            <span class="LenCategoriaTarjeta-Texto">
+                                <span class="LenCategoriaTarjeta-Nombre">@categoria.Nombre</span>
+                                <span class="LenCategoriaTarjeta-Cantidad">@categoria.CantidadProductos @(categoria.CantidadProductos == 1 ? "producto" : "productos")</span>
+                            </span>
+                        </a>
+                    </div>
+                }
             </div>
         </div>
     </section>
@@ -134,42 +170,32 @@ Las colecciones de la seccion 4 estan fijas, no salen de la base
 
 <section class="LenSeccion pt-0">
     <div class="container-lg">
-        <div class="row g-4">
-            <div class="col-md-7">
-                <article class="LenColeccion">
-                    <a class="LenColeccion-Imagen" href="/Publico/Catalogo" tabindex="-1" aria-hidden="true">
-                        @if (ViewData["ImagenColeccionCharms"] is string imagenCharms)
-                        {
-                            <div class="LenMarcador LenMarcador--Apaisado">
-                                <img src="~/imagenes/@imagenCharms" alt="Colecci&oacute;n Charms para bolso">
-                            </div>
-                        }
-                        else
-                        {
-                            <div class="LenMarcador LenMarcador--Apaisado">Imagen de la colecci&oacute;n</div>
-                        }
+        <div class="LenMarca">
+            <div class="row g-0 align-items-stretch">
+                <div class="col-md-5">
+                    @if (ViewData["ImagenHechoAMano"] is string imagenHechoAMano)
+                    {
+                        <div class="LenMarcador LenMarca-Foto">
+                            <img src="~/imagenes/@imagenHechoAMano" alt="Collar de perlas con charms de colores hecho a mano" loading="lazy">
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="LenMarcador LenMarca-Foto">Imagen de marca</div>
+                    }
+                </div>
+                <div class="col-md-7 LenMarca-Texto">
+                    <span class="LenRotulo">Hecho a mano</span>
+                    <h2 class="LenTitular LenMarca-Titulo">Dos hermanas, piezas hechas una por una.</h2>
+                    <p class="LenTexto">
+                        Cada charm y cada accesorio se arma a mano en Costa Rica, con cuentas grandes, color
+                        y detalles que no pasan desapercibidos. Algunas son piezas &uacute;nicas: cuando se
+                        van, no vuelven.
+                    </p>
+                    <a class="LenBoton LenBoton--Principal" href="/Publico/Catalogo">
+                        Ver cat&aacute;logo <span class="LenBoton-Flecha" aria-hidden="true">&rarr;</span>
                     </a>
-                    <h3 class="LenColeccion-Titulo"><a href="/Publico/Catalogo">Charms para bolso</a></h3>
-                    <a class="LenEnlace LenEnlace--Editorial LenPequeno" href="/Publico/Catalogo">Ver cat&aacute;logo</a>
-                </article>
-            </div>
-            <div class="col-md-5">
-                <article class="LenColeccion">
-                    <a class="LenColeccion-Imagen" href="/Publico/Catalogo" tabindex="-1" aria-hidden="true">
-                        @if (ViewData["ImagenColeccionLen"] is string imagenLen)
-                        {
-                            <div class="LenMarcador">
-                                <img src="~/imagenes/@imagenLen" alt="Colecci&oacute;n LEN">
-                            </div>
-                        }
-                        else
-                        {
-                            <div class="LenMarcador">Imagen de la colecci&oacute;n</div>
-                        }
-                    </a>
-                    <h3 class="LenColeccion-Titulo"><a href="/Publico/Catalogo">Colecci&oacute;n LEN</a></h3>
-                    <a class="LenEnlace LenEnlace--Editorial LenPequeno" href="/Publico/Catalogo">Ver cat&aacute;logo</a>
-                </article>
+                </div>
             </div>
         </div>
     </div>

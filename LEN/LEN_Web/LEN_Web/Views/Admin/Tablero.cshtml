@@ -3,7 +3,7 @@ Panel principal. Origen Admin/Tablero.html, redisenado en BT-13. Layout _LayoutA
 Datos de GET api/tablero: resumen y actividad de hoy, series del anio elegido
 Indicadores con comparacion contra el mes anterior, actividad con enlace al pedido
 y graficos en pestanas. El anio y la pestana viajan por GET; len.js mantiene la
-pestana en la direccion al cambiarla. Los colores de la dona estan en len.css
+pestana en la direccion al cambiarla, y recarga sola al elegir otro anio. Los colores de la dona estan en len.css
 *@
 @model TableroViewModel
 @{
@@ -142,7 +142,7 @@ pestana en la direccion al cambiarla. Los colores de la dona estan en len.css
             <p class="LenPanel-Texto">Ventas, pedidos, productos y clientes del a&ntilde;o elegido.</p>
         </div>
 
-        <form method="get" asp-controller="Admin" asp-action="Tablero" class="LenTablero-Anio">
+        <form method="get" asp-controller="Admin" asp-action="Tablero" class="LenTablero-Anio" data-len-filtro-automatico>
             <label class="LenEtiqueta" for="Anio">A&ntilde;o</label>
             <select class="LenCampo" id="Anio" name="anio">
                 @foreach (var anio in Model.AniosDisponibles)

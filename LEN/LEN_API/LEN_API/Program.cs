@@ -90,6 +90,11 @@ builder.Services.AddScoped<ISesionServicio, SesionServicio>();
 builder.Services.AddSingleton<ColaRecuperacion>();
 builder.Services.AddHostedService<ProcesadorRecuperacion>();
 
+// Los avisos al cliente tambien salen en segundo plano, despues de confirmar en la base (DEC-L-13)
+builder.Services.AddSingleton<PlantillasCorreo>();
+builder.Services.AddSingleton<ColaCorreo>();
+builder.Services.AddHostedService<ProcesadorCorreo>();
+
 builder.Services.AddScoped<IDireccionRepositorio, DireccionRepositorio>();
 builder.Services.AddScoped<IDireccionServicio, DireccionServicio>();
 

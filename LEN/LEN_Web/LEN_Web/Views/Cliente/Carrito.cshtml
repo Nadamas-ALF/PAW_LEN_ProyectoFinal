@@ -2,7 +2,8 @@
     BT-08 | Carrito de compras.
 
     Muestra los productos del carrito del cliente autenticado.
-    Permite actualizar cantidades y eliminar productos.
+    La cantidad se guarda sola al cambiarla (len.js, seccion 12). Para quitar
+    un producto esta Eliminar, que pide confirmacion: la cantidad no baja de 1.
     Bloquea el checkout cuando existen productos no disponibles.
 *@
 
@@ -25,7 +26,7 @@
 {
     <partial name="_Vacio" model="@(new VacioViewModel
              {
-                 Titulo = "Su carrito esta vac&iacute;o",
+                 Titulo = "Su carrito est&aacute; vac&iacute;o",
                  Texto = "Agregue productos desde el cat&aacute;logo para comenzar su compra.",
                  TextoBoton = "Ver productos",
                  UrlBoton = Url.Action("Catalogo", "Publico"),
@@ -108,7 +109,9 @@ else
 
                                     <form asp-controller="Cliente"
                                           asp-action="ActualizarCantidadCarrito"
-                                          method="post">
+                                          method="post"
+                                          data-len-autoenvio
+                                          novalidate>
 
                                         @Html.AntiForgeryToken()
 
@@ -126,13 +129,15 @@ else
                                                id="Cantidad@(linea.IdProducto)"
                                                name="cantidad"
                                                value="@linea.Cantidad"
-                                               min="0"
+                                               min="1"
                                                max="@linea.MaximoCantidad" />
 
-                                        <button type="submit"
-                                                class="LenBoton LenBoton--Secundario LenBoton--Pequeno mt-2">
-                                            Actualizar
-                                        </button>
+                                        <noscript>
+                                            <button type="submit"
+                                                    class="LenBoton LenBoton--Secundario LenBoton--Pequeno mt-2">
+                                                Actualizar
+                                            </button>
+                                        </noscript>
 
                                     </form>
                                 </td>
