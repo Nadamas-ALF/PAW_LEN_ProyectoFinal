@@ -278,3 +278,90 @@ Authorization: Bearer {{TokenAdmin}}
 GET {{LEN_API_HostAddress}}/api/tablero?anio=abc
 Authorization: Bearer {{TokenAdmin}}
 
+### BT-08 - Carrito. Solo Cliente: usa {{Token}} de una cuenta de cliente
+### Ver el carrito: 200 con las lineas (lista vacia si no tiene nada)
+GET {{LEN_API_HostAddress}}/api/carrito/mios
+Authorization: Bearer {{Token}}
+
+### Agregar: 200 con { mensaje, cantidadItems }
+POST {{LEN_API_HostAddress}}/api/carrito/productos
+Authorization: Bearer {{Token}}
+Content-Type: application/json
+
+{ "idProducto": 9, "cantidad": 1 }
+
+### Mas que el stock: 400 con { mensaje } y la cantidad disponible
+POST {{LEN_API_HostAddress}}/api/carrito/productos
+Authorization: Bearer {{Token}}
+Content-Type: application/json
+
+{ "idProducto": 9, "cantidad": 999 }
+
+### Cambiar la cantidad: 200
+PUT {{LEN_API_HostAddress}}/api/carrito/productos
+Authorization: Bearer {{Token}}
+Content-Type: application/json
+
+{ "idProducto": 9, "cantidad": 2 }
+
+### Quitar: 200. Si el producto no esta en el carrito, 400
+DELETE {{LEN_API_HostAddress}}/api/carrito/productos/9
+Authorization: Bearer {{Token}}
+
+### Con token de Administrador: 403. Sin token: 401
+GET {{LEN_API_HostAddress}}/api/carrito/mios
+Authorization: Bearer {{TokenAdmin}}
+
+### BT-09 - Checkout. Solo Cliente
+@IdDireccion = 1
+
+### Metodos de pago: 200 con la lista
+GET {{LEN_API_HostAddress}}/api/metodos-pago
+Authorization: Bearer {{Token}}
+
+### Costo de envio de una direccion propia: 200 con { costoEnvio }. Ajena o inactiva: 404
+GET {{LEN_API_HostAddress}}/api/pedidos/costo-envio/{{IdDireccion}}
+Authorization: Bearer {{Token}}
+
+### Confirmar con tarjeta: 200 con el pedido creado. Vacia el carrito y descuenta stock:
+### despues se cancela desde el panel para devolverlo
+POST {{LEN_API_HostAddress}}/api/pedidos/confirmar
+Authorization: Bearer {{Token}}
+Content-Type: application/json
+
+{ "idDireccion": {{IdDireccion}}, "idMetodoPago": 1, "datoPagoSimulado": "4242" }
+
+### Tarjeta con mas de cuatro digitos: 400 con { mensaje }
+POST {{LEN_API_HostAddress}}/api/pedidos/confirmar
+Authorization: Bearer {{Token}}
+Content-Type: application/json
+
+{ "idDireccion": {{IdDireccion}}, "idMetodoPago": 1, "datoPagoSimulado": "4242424242424242" }
+
+### Direccion que no es del cliente: 400 con { mensaje }
+POST {{LEN_API_HostAddress}}/api/pedidos/confirmar
+Authorization: Bearer {{Token}}
+Content-Type: application/json
+
+{ "idDireccion": 999999, "idMetodoPago": 4 }
+
+### Confirmacion de un pedido propio: 200. De otro cliente o inexistente: 404
+GET {{LEN_API_HostAddress}}/api/pedidos/confirmacion/999999
+Authorization: Bearer {{Token}}
+
+### BT-12 - Pagos. Solo Administrador
+### Listado con filtro: 200, cada fila con totalFilas
+GET {{LEN_API_HostAddress}}/api/pagos?idEstadoPago=2&pagina=1&tamanoPagina=10
+Authorization: Bearer {{TokenAdmin}}
+
+### Indicadores: 200 con totales de toda la historia
+GET {{LEN_API_HostAddress}}/api/pagos/resumen
+Authorization: Bearer {{TokenAdmin}}
+
+### Fecha mal formada: 400 con el mensaje en espanol
+GET {{LEN_API_HostAddress}}/api/pagos?fechaInicio=abc
+Authorization: Bearer {{TokenAdmin}}
+
+### Con token de Cliente: 403
+GET {{LEN_API_HostAddress}}/api/pagos
+Authorization: Bearer {{Token}}

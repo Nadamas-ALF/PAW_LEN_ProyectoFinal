@@ -36,7 +36,7 @@ namespace LEN_Web.Controllers
                 idMetodoPagoSeleccionado > 4)
             {
                 TempData["MensajeError"] =
-                    "Seleccione una direccion y un metodo de pago validos.";
+                    "Seleccione una dirección y un método de pago válidos.";
 
                 return RedirectToAction("Checkout", "Cliente");
             }
@@ -53,7 +53,7 @@ namespace LEN_Web.Controllers
             {
                 TempData["MensajeError"] =
                     "El comprobante de tarjeta debe contener " +
-                    "unicamente los ultimos cuatro digitos.";
+                    "únicamente los últimos cuatro dígitos.";
 
                 return RedirectToAction("Checkout", "Cliente");
             }
@@ -62,7 +62,7 @@ namespace LEN_Web.Controllers
             if (comprobante is { Length: > 50 })
             {
                 TempData["MensajeError"] =
-                    "El comprobante de pago no es valido.";
+                    "El comprobante de pago no es válido.";
 
                 return RedirectToAction("Checkout", "Cliente");
             }
@@ -102,7 +102,7 @@ namespace LEN_Web.Controllers
             if (!resultado.EsExito)
             {
                 TempData["MensajeError"] =
-                    "No fue posible verificar la confirmacion. " +
+                    "No fue posible verificar la confirmación. " +
                     "Revise sus pedidos antes de intentarlo nuevamente.";
 
                 return RedirectToAction("MisPedidos", "Cliente");
@@ -113,7 +113,7 @@ namespace LEN_Web.Controllers
                 resultado.Datos.IdPedido <= 0)
             {
                 TempData["MensajeError"] =
-                    "No se pudo verificar el numero de pedido. " +
+                    "No se pudo verificar el número de pedido. " +
                     "Revise su historial antes de volver a comprar.";
 
                 return RedirectToAction("MisPedidos", "Cliente");

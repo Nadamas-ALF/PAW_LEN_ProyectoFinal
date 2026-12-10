@@ -3,11 +3,45 @@ Reportes de ventas. Origen Admin/Reportes.html. Layout _LayoutAdmin. Solo Admini
 Datos de GET api/reportes/ventas. Cuentan Pagado, En preparacion y Entregado
 Con fechas rechazadas se conserva lo escrito y no se muestran resultados
 Los indicadores no llevan icono, igual que los de Pagos
-Exportar no existe y el boton queda deshabilitado
+Exportar arma el PDF en el navegador con pdfmake (len.js, seccion 13), de los mismos datos que se ven
 *@
 @model ReporteVentasViewModel
 @{
     ViewData["Titulo"] = "Reportes";
+
+    // Los montos y fechas salen ya formateados, igual que en las tablas, para que
+    // el PDF no los calcule distinto
+    string? datosPdf = null;
+    if (Model.HayResultado)
+    {
+        var cultura = System.Globalization.CultureInfo.InvariantCulture;
+        datosPdf = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            desde = DateTime.ParseExact(Model.FechaInicio, "yyyy-MM-dd", cultura).ToString("dd/MM/yyyy", cultura),
+            hasta = DateTime.ParseExact(Model.FechaFin, "yyyy-MM-dd", cultura).ToString("dd/MM/yyyy", cultura),
+            archivo = $"reporte-ventas-{Model.FechaInicio}-a-{Model.FechaFin}.pdf",
+            resumen = new
+            {
+                total = FormatoMoneda.Colones(Model.Resumen.TotalVentas),
+                pedidos = Model.Resumen.CantidadPedidos.ToString(cultura),
+                ticket = FormatoMoneda.Colones(Model.Resumen.TicketPromedio),
+                unidades = Model.Resumen.ProductosVendidos.ToString(cultura)
+            },
+            dias = Model.VentasPorDia.Select(d => new
+            {
+                fecha = d.Fecha.ToString("dd/MM/yyyy", cultura),
+                pedidos = d.CantidadPedidos.ToString(cultura),
+                total = FormatoMoneda.Colones(d.TotalVentas)
+            }),
+            productos = Model.ProductosMasVendidos.Select(p => new
+            {
+                nombre = p.NombreProducto,
+                categoria = p.NombreCategoria,
+                unidades = p.UnidadesVendidas.ToString(cultura),
+                total = FormatoMoneda.Colones(p.TotalVendido)
+            })
+        });
+    }
 }
 
 <div class="LenEncabezado">
@@ -16,15 +50,29 @@ Exportar no existe y el boton queda deshabilitado
         <p class="LenEncabezado-Texto">Resultados del per&iacute;odo elegido. Los pedidos cancelados no se cuentan.</p>
     </div>
     <div class="LenEncabezado-Acciones">
-        @* Exportar no existe todavia: el boton se marca y no finge nada *@
-        <button type="button" class="LenBoton LenBoton--Secundario" disabled title="Exportar: pendiente">
-            <i class="bi bi-download" aria-hidden="true"></i> Exportar
-        </button>
+        @if (datosPdf is not null)
+        {
+            <button type="button" class="LenBoton LenBoton--Secundario"
+                    data-len-exportar-pdf="DatosReporte"
+                    data-len-pdfmake="@Url.Content("~/lib/pdfmake/pdfmake.min.js")"
+                    data-len-fuentes="@Url.Content("~/lib/fonts/")">
+                <i class="bi bi-download" aria-hidden="true"></i> Exportar PDF
+            </button>
+        }
+        else
+        {
+            @* Sin reporte generado no hay nada que exportar *@
+            <button type="button" class="LenBoton LenBoton--Secundario" disabled title="Genere el reporte primero">
+                <i class="bi bi-download" aria-hidden="true"></i> Exportar PDF
+            </button>
+        }
     </div>
 </div>
 
 
-<form method="get" asp-controller="Admin" asp-action="Reportes" class="LenFiltros mb-4">
+@* novalidate: las fechas las revisa el servidor y avisa en pantalla. Se genera solo al completar las dos *@
+<form method="get" asp-controller="Admin" asp-action="Reportes" class="LenFiltros mb-4" novalidate
+      data-len-filtro-automatico>
     <div>
         <label class="LenEtiqueta" for="FechaInicio">Fecha de inicio</label>
         <input type="date" class="LenCampo" id="FechaInicio" name="fechaInicio"
@@ -160,4 +208,10 @@ else
         Titulo = "Reporte sin generar",
         Texto = "Revise las fechas y vuelva a generarlo.",
         Clases = "LenVacio--Compacto" })" />
+}
+
+@if (datosPdf is not null)
+{
+    @* El serializador escapa < > & y las tildes, asi que el JSON no puede cerrar el script *@
+    <script type="application/json" id="DatosReporte">@Html.Raw(datosPdf)</script>
 }

@@ -3,7 +3,7 @@ Detalle de producto. Layout _LayoutPublico. Publica
 Datos de Model: ProductoDetalleViewModel, del API (SP_Producto_ObtenerDetalle y SP_Catalogo_ListarImagenes). BT-05
 Cada imagen usa su TextoAlternativo, o el nombre del producto si no tiene (HU-PRD-010)
 Disponible o Agotado se calcula del stock, no es una columna de la base
-El boton de agregar nace deshabilitado si esta agotado y el maximo de cantidad es el stock
+Agregar solo con sesion de cliente; el visitante ve el enlace al login. La pieza unica no lleva cantidad
 El boton de favoritos solo sale con la sesion abierta
 *@
 @model ProductoDetalleViewModel
@@ -97,34 +97,54 @@ El boton de favoritos solo sale con la sesion abierta
         @* BT-06 / DEC-001: opcion 2. Se oculta el selector de variantes
            hasta que el carrito soporte IdVariante. No se cambia la BD. *@
 
-@if (Model.Disponible)
-{
-    <form method="post"
-          asp-controller="Cliente"
-          asp-action="AgregarAlCarrito"
-          class="d-flex flex-wrap align-items-end gap-3 mb-3">
+        @* Solo compra el cliente. El visitante entra y vuelve a este producto: si el
+           formulario lo mandara al login, la vuelta seria a una accion POST y daria 404 *@
+        @if (Model.Disponible && User.IsInRole("Cliente"))
+        {
+            <form method="post"
+                  asp-controller="Cliente"
+                  asp-action="AgregarAlCarrito"
+                  class="d-flex flex-wrap align-items-end gap-3 mb-3"
+                  novalidate>
 
-        @Html.AntiForgeryToken()
+                @Html.AntiForgeryToken()
 
-        <input type="hidden" name="idProducto" value="@Model.IdProducto">
+                <input type="hidden" name="idProducto" value="@Model.IdProducto">
+                <input type="hidden" name="urlRetorno" value="@urlRetorno">
 
-        <div>
-            <label class="LenEtiqueta" for="Cantidad">Cantidad</label>
-            <input type="number"
-                   class="LenCampo LenCampo--Corto"
-                   id="Cantidad"
-                   name="cantidad"
-                   value="1"
-                   min="1"
-                   max="@Model.Stock"
-                   required>
-        </div>
+                @if (Model.EsPiezaUnica)
+                {
+                    <input type="hidden" name="cantidad" value="1">
+                }
+                else
+                {
+                    <div>
+                        <label class="LenEtiqueta" for="Cantidad">Cantidad</label>
+                        <input type="number"
+                               class="LenCampo LenCampo--Corto"
+                               id="Cantidad"
+                               name="cantidad"
+                               value="1"
+                               min="1"
+                               max="@Model.Stock"
+                               required>
+                    </div>
+                }
 
-        <button type="submit" class="LenBoton LenBoton--Principal">
-            Agregar al carrito
-        </button>
-    </form>
-}
+                <button type="submit" class="LenBoton LenBoton--Principal">
+                    Agregar al carrito
+                </button>
+            </form>
+        }
+        else if (Model.Disponible && User.Identity?.IsAuthenticated != true)
+        {
+            <div class="mb-3">
+                <a class="LenBoton LenBoton--Principal"
+                   asp-controller="Acceso" asp-action="IniciarSesion" asp-route-returnUrl="@urlRetorno">
+                    Inicia sesi&oacute;n para comprar
+                </a>
+            </div>
+        }
         else
         {
             <div class="mb-3">

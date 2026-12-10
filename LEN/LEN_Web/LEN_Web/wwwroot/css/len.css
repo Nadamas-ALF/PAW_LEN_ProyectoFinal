@@ -1694,6 +1694,10 @@ button.LenGaleria-Principal {
 .LenMarcador--Horizontal { aspect-ratio: 16 / 9; }
 .LenMarcador--Vertical { aspect-ratio: 4 / 5; }
 
+/* La foto manda la forma y se ve entera, sin recorte, hasta un alto maximo.
+   Para fotos de marca que pueden venir en cualquier proporcion */
+.LenMarcador--Entera { aspect-ratio: auto; background-color: transparent; }
+
 /* Foto real dentro del marcador, cuando ya existe el archivo */
 .LenMarcador img {
     display: block;
@@ -1707,6 +1711,7 @@ button.LenGaleria-Principal {
 .LenGaleria-Principal { max-height: min(32rem, 70vh); }
 .LenGaleria-Principal .LenMarcador { aspect-ratio: auto; height: 100%; }
 .LenGaleria-Principal .LenMarcador img { object-fit: contain; }
+.LenMarcador--Entera img { height: auto; max-height: 26rem; object-fit: contain; }
 .LenMarcador--Pequeno { flex-shrink: 0; height: 3.5rem; width: 3.5rem; }
 
 
@@ -1775,32 +1780,109 @@ button.LenGaleria-Principal {
     margin-top: var(--Len-Espacio-2);
 }
 
-.LenColeccion {
-    display: flex;
-    flex-direction: column;
-    gap: var(--Len-Espacio-1);
+/* La foto del destacado va entera en un cuadro fijo: las piezas vienen
+   verticales o cuadradas y un cuadro apaisado las cortaba */
+.LenDestacado-Foto {
+    aspect-ratio: auto;
+    background-color: transparent;
+    height: 20.5rem;
 }
 
-.LenColeccion-Imagen {
+.LenDestacado-Foto img {
     border-radius: var(--Len-Radio-Producto);
+    height: 100%;
+    object-fit: contain;
+    width: auto;
+}
+
+@media (max-width: 767.98px) {
+    .LenDestacado-Foto { height: 16rem; }
+}
+
+/* Comprar por categoria: la foto de un producto con el nombre encima */
+.LenCategoriaTarjeta {
+    border-radius: var(--Len-Radio-Producto);
+    color: var(--Len-Texto-Invertido);
     display: block;
     overflow: hidden;
-}
-
-.LenColeccion-Titulo {
-    font-size: 1.35rem;
-    font-weight: 500;
-    letter-spacing: -.03em;
-    margin: 0;
-}
-
-.LenColeccion-Titulo a {
-    color: var(--Len-Texto);
+    position: relative;
     text-decoration: none;
 }
 
-.LenColeccion-Titulo a:hover {
-    color: var(--Len-Accion);
+.LenCategoriaTarjeta img {
+    transition: transform var(--Len-Transicion-Normal) ease;
+}
+
+.LenCategoriaTarjeta:hover img,
+.LenCategoriaTarjeta:focus-visible img {
+    transform: scale(1.04);
+}
+
+.LenCategoriaTarjeta:focus-visible {
+    outline: 2px solid var(--Len-Accion);
+    outline-offset: 3px;
+}
+
+/* Degradado de Tinta para que el texto blanco se lea sobre cualquier foto */
+.LenCategoriaTarjeta-Texto {
+    background: linear-gradient(to top, rgba(41, 39, 43, .78), rgba(41, 39, 43, 0));
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    gap: .1rem;
+    left: 0;
+    padding: var(--Len-Espacio-4) var(--Len-Espacio-2) var(--Len-Espacio-2);
+    position: absolute;
+    right: 0;
+}
+
+.LenCategoriaTarjeta-Nombre {
+    font-size: 1.1rem;
+    font-weight: 600;
+    letter-spacing: -.02em;
+}
+
+.LenCategoriaTarjeta-Cantidad {
+    font-size: .8rem;
+    opacity: .9;
+}
+
+/* Bloque de marca al pie de la portada */
+.LenMarca {
+    background-color: var(--Len-Marca-Suave);
+    border-radius: var(--Len-Radio-Medio);
+    overflow: hidden;
+}
+
+.LenMarca-Foto {
+    aspect-ratio: auto;
+    height: 100%;
+    min-height: 16rem;
+    max-height: 26rem;
+}
+
+.LenMarca-Texto {
+    align-self: center;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--Len-Espacio-2);
+    padding: var(--Len-Espacio-4) var(--Len-Espacio-3);
+}
+
+@media (min-width: 992px) {
+    .LenMarca-Texto { padding: var(--Len-Espacio-4) var(--Len-Espacio-5); }
+}
+
+.LenMarca-Titulo {
+    font-size: clamp(1.5rem, 2.6vw, 2.1rem);
+    margin: 0;
+    max-width: 22ch;
+}
+
+.LenMarca-Texto .LenTexto {
+    margin: 0;
+    max-width: 52ch;
 }
 
 

@@ -26,7 +26,8 @@ Sin factura la columna dice Pedido # mas el Id, y eso lo arma el modelo
     Texto = "Preparaci&oacute;n y seguimiento de las ventas de la tienda." })" />
 
 
-<form method="get" asp-controller="Admin" asp-action="Pedidos" class="LenFiltros mb-4">
+<form method="get" asp-controller="Admin" asp-action="Pedidos" class="LenFiltros mb-4"
+      data-len-busqueda-viva="resultadosPedidos">
     <div class="LenFiltros-Principal">
         <label class="LenEtiqueta" for="Busqueda">Buscar</label>
         <input type="text" class="LenCampo" id="Busqueda" name="busqueda"
@@ -56,6 +57,8 @@ Sin factura la columna dice Pedido # mas el Id, y eso lo arma el modelo
     </button>
 </form>
 
+@* La busqueda mientras se escribe cambia solo esta caja *@
+<div id="resultadosPedidos">
 
 @if (Model.Pedidos.Count > 0)
 {
@@ -115,3 +118,5 @@ else
         Texto = "Ajuste los filtros de b&uacute;squeda.",
         Clases = "mt-4" })" />
 }
+
+</div>

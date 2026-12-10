@@ -13,9 +13,6 @@ namespace LEN_Web.Models
         public string Apellido { get; set; } = string.Empty;
 
         [MaxLength(20)]
-        public string? Cedula { get; set; }
-
-        [MaxLength(20)]
         public string? Telefono { get; set; }
 
         [Required(ErrorMessage = "El correo electrónico es obligatorio.")]

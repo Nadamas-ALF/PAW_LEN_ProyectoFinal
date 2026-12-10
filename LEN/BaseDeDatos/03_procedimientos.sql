@@ -2113,6 +2113,9 @@ BEGIN
     IF @Stock IS NULL OR @Stock < 0
         THROW 50000, N'El stock debe ser mayor o igual a cero.', 1;
 
+    IF @Stock > 9999
+        THROW 50000, N'El stock no puede pasar de 9999 unidades.', 1;
+
     IF @EsPiezaUnica = 1 AND @Stock > 1
         THROW 50000, N'Una pieza única no puede tener stock mayor a 1.', 1;
 
@@ -2175,6 +2178,9 @@ BEGIN
 
     IF @Precio IS NULL OR @Precio < 0 OR @Stock IS NULL OR @Stock < 0
         THROW 50000, N'El precio y el stock deben ser mayores o iguales a cero.', 1;
+
+    IF @Stock > 9999
+        THROW 50000, N'El stock no puede pasar de 9999 unidades.', 1;
 
     IF @EsPiezaUnica = 1 AND @Stock > 1
         THROW 50000, N'Una pieza única no puede tener stock mayor a 1.', 1;
@@ -2290,6 +2296,9 @@ BEGIN
 
     IF @Stock IS NULL OR @Stock < 0
         THROW 50000, N'El stock debe ser mayor o igual a cero.', 1;
+
+    IF @Stock > 9999
+        THROW 50000, N'El stock no puede pasar de 9999 unidades.', 1;
 
     IF @EsPiezaUnica = 1 AND @Stock > 1
         THROW 50000, N'Una pieza única no puede tener stock mayor a 1.', 1;

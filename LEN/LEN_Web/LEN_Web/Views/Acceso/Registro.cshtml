@@ -2,7 +2,7 @@
 Registro de cuenta. Layout _LayoutPublico. Publica
 Formulario: POST a /Acceso/Registro con antifalsificacion
   Nombre y Apellido obligatorios hasta 100
-  Cedula opcional hasta 20 y si se da no puede repetirse
+  Sin cedula: no hace falta para comprar. Queda en Mi cuenta para quien la quiera dar
   Telefono opcional hasta 20. Correo obligatorio hasta 150 y unico
   Contrasena minimo 8 hasta 255. ConfirmarContrasena debe coincidir
 La casilla de terminos salio del formulario por DEC-005: pedia aceptar un texto que no
@@ -47,12 +47,7 @@ El hash de la contrasena se calcula en el API nunca en la base ni en el navegado
                     <span asp-validation-for="Apellido" class="LenError"></span>
                 </div>
 
-                <div class="col-12 col-md-6">
-                    <label class="LenEtiqueta" asp-for="Cedula">C&eacute;dula <span class="LenEtiqueta-Opcional">(opcional)</span></label>
-                    <input asp-for="Cedula" class="LenCampo" maxlength="20">
-                </div>
-
-                <div class="col-12 col-md-6">
+                <div class="col-12">
                     <label class="LenEtiqueta" asp-for="Telefono">Tel&eacute;fono <span class="LenEtiqueta-Opcional">(opcional)</span></label>
                     @* type tel explicito: asp-for solo mira el modelo y ahi Telefono es un string, asi que saldria text *@
                     <input asp-for="Telefono" type="tel" class="LenCampo" maxlength="20" autocomplete="tel">
